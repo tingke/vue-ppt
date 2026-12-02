@@ -19,6 +19,7 @@
               :style="cellStyle(r, c)"
               @mousedown="onCellMouseDown(r, c, $event)"
               @dblclick="onCellDblClick(r, c)"
+              @contextmenu="onCellContextMenu(r, c, $event)"
             >
             <!-- 双击编辑态：单元格内挂富文本编辑器（普通表格 → 文本组件；富表格 → 业务文本组件） -->
             <TextElement
@@ -46,15 +47,39 @@
         </tr>
       </tbody>
     </table>
+
+    <!-- 单元格结构菜单：仅编辑态右键弹出，非编辑态放行冒泡走元素级菜单 -->
+    <ContextMenu
+      v-if="cellMenu.visible"
+      :x="cellMenu.x"
+      :y="cellMenu.y"
+      :items="cellMenuItems"
+      @select="onCellMenuSelect"
+      @close="closeCellMenu"
+    />
   </div>
 </template>
 
 <script lang="ts">
-import { computed, defineComponent, inject, nextTick, onBeforeUnmount, ref } from '@vpk/vue-api';
+import { computed, defineComponent, inject, nextTick, onBeforeUnmount, reactive, ref } from '@vpk/vue-api';
 import type { PropType } from '@vpk/vue-api';
-import { EDITOR_EMITTER, RICH_TEXT_STATE, computeCoveredCells, sanitizeRichText } from '@tthappy/ppt-core';
+import {
+  EDITOR_EMITTER,
+  RICH_TEXT_STATE,
+  computeCoveredCells,
+  insertTableColumn,
+  insertTableRow,
+  removeTableColumn,
+  removeTableRow,
+  insertColWidths,
+  removeColWidths,
+  tableVisualColCount,
+  sanitizeRichText,
+} from '@tthappy/ppt-core';
 import type { EditorEmitter, PptBizTableElement, PptBizTextElement, PptTableCell, PptTableElement, PptTextElement, RichTextState } from '@tthappy/ppt-core';
 import { sharedEmitter } from '../../emitter';
+import type { MenuItem } from '../../contextMenu';
+import ContextMenu from '../ContextMenu.vue';
 import TextElement from './TextElement.vue';
 import BizTextElement from './BizTextElement.vue';
 
@@ -62,7 +87,7 @@ import BizTextElement from './BizTextElement.vue';
 // 失焦 / 卸载 flush / Escape 提交）。biz 为 true 时即富表格：单元格为业务文本（fx 业务字段混排）
 export default defineComponent({
   name: 'PptTableElement',
-  components: { TextElement, BizTextElement },
+  components: { TextElement, BizTextElement, ContextMenu },
   props: {
     element: { type: Object as PropType<PptTableElement | PptBizTableElement>, required: true },
     scale: { type: Number, default: 1 },
@@ -201,7 +226,7 @@ export default defineComponent({
       const data: PptTableCell[][] = props.element.data.map((rowItem, ri) =>
         rowItem.map((item, ci) => (ri === r && ci === c ? { ...item, text } : item))
       );
-      emit('cell-update', data);
+      emit('cell-update', { data });
     }
 
     // Escape 提交：写回后退出编辑
@@ -237,6 +262,86 @@ export default defineComponent({
       if (editingCell.value) emitter.emit<RichTextState | null>(RICH_TEXT_STATE, null);
     });
 
+    // ==================== 单元格右键菜单（仅编辑态，经 cell-update 走撤销历史） ====================
+
+    const cellMenu = reactive({ visible: false, x: 0, y: 0, r: -1, c: -1 });
+
+    // 非编辑态放行冒泡走元素级菜单；编辑态拦截弹结构菜单。
+    // 右键其他单元格时 mousedown 已先切换编辑格，contextmenu 时 editingCell 即目标格
+    function onCellContextMenu(r: number, c: number, e: MouseEvent) {
+      if (props.static || !editingCell.value) return;
+      e.preventDefault();
+      e.stopPropagation();
+      cellMenu.visible = true;
+      cellMenu.x = e.clientX;
+      cellMenu.y = e.clientY;
+      cellMenu.r = r;
+      cellMenu.c = c;
+    }
+
+    function closeCellMenu() {
+      cellMenu.visible = false;
+    }
+
+    const cellMenuItems = computed<MenuItem[]>(() => {
+      const { r, c } = cellMenu;
+      if (r < 0 || c < 0) return [];
+      return [
+        {
+          text: '插入列',
+          children: [
+            { text: '到左侧', handler: () => onInsertColumn(c, 'left') },
+            { text: '到右侧', handler: () => onInsertColumn(c, 'right') },
+          ],
+        },
+        {
+          text: '插入行',
+          children: [
+            { text: '到上方', handler: () => onInsertRow(r, 'above') },
+            { text: '到下方', handler: () => onInsertRow(r, 'below') },
+          ],
+        },
+        { text: '删除列', disabled: tableVisualColCount(props.element.data) <= 1, handler: () => onRemoveColumn(c) },
+        { text: '删除行', disabled: props.element.data.length <= 1, handler: () => onRemoveRow(r) },
+      ];
+    });
+
+    // 菜单动作：先退出编辑态（所在行列可能被删），再回写；colWidths 仅在已配置时同步
+    function onInsertColumn(c: number, side: 'left' | 'right') {
+      closeCellMenu();
+      exitCell();
+      const colWidths = props.element.colWidths;
+      emit('cell-update', {
+        data: insertTableColumn(props.element.data, c, side),
+        colWidths: colWidths?.length ? insertColWidths(colWidths, c, side) : undefined,
+      });
+    }
+    function onInsertRow(r: number, side: 'above' | 'below') {
+      closeCellMenu();
+      exitCell();
+      emit('cell-update', { data: insertTableRow(props.element.data, r, side) });
+    }
+    function onRemoveColumn(c: number) {
+      closeCellMenu();
+      exitCell();
+      const colWidths = props.element.colWidths;
+      emit('cell-update', {
+        data: removeTableColumn(props.element.data, c),
+        colWidths: colWidths?.length ? removeColWidths(colWidths, c) : undefined,
+      });
+    }
+    function onRemoveRow(r: number) {
+      closeCellMenu();
+      exitCell();
+      emit('cell-update', { data: removeTableRow(props.element.data, r) });
+    }
+
+    // ContextMenu select：执行叶子项闭包并关闭（二级菜单子项同通道）
+    function onCellMenuSelect(item: MenuItem) {
+      if (item.handler) item.handler(-1);
+      closeCellMenu();
+    }
+
     return {
       rootRef,
       colWidths,
@@ -252,6 +357,11 @@ export default defineComponent({
       onCellDblClick,
       writeCellText,
       onCellEditorCommit,
+      cellMenu,
+      cellMenuItems,
+      onCellContextMenu,
+      onCellMenuSelect,
+      closeCellMenu,
     };
   },
 });

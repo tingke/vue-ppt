@@ -58,10 +58,15 @@ const ARROW_DELTAS: Record<string, [number, number]> = {
   ArrowRight: [1, 0],
 };
 
-/** 文本元素整元素标记快捷键（不含 Shift / Alt 组合） */
+/** 文本元素整元素标记快捷键（不含 Shift / Alt 组合），id 与 text-marks 白名单一致 */
 const TEXT_MARK_KEYS: Record<string, 'bold' | 'italic' | 'underline'> = { b: 'bold', i: 'italic', u: 'underline' };
 
-export function createHotkeyHandler(state: HotkeyState): (e: KeyboardEvent) => void {
+export interface HotkeyOptions {
+  /** 文本标记白名单（PptTextMarkId）：名单外不响应，未传时全部启用 */
+  textMarks?: readonly string[];
+}
+
+export function createHotkeyHandler(state: HotkeyState, options?: HotkeyOptions): (e: KeyboardEvent) => void {
   return (e: KeyboardEvent) => {
     // 多实例作用域：最近交互实例以外的 handler 直接放行（单实例 / 未交互时全生效）
     if (activeHotkeyScope !== null && activeHotkeyScope !== state) return;
@@ -88,7 +93,8 @@ export function createHotkeyHandler(state: HotkeyState): (e: KeyboardEvent) => v
     // （编辑态的按键已在上方按 isEditableTarget 放行，由 ProseMirror 键盘映射作用于选中文字）
     if (mod && !e.shiftKey && !e.altKey && selected && (selected.type === 'text' || selected.type === 'bizText')) {
       const textMark = TEXT_MARK_KEYS[e.key.toLowerCase()];
-      if (textMark) {
+      const marks = options?.textMarks;
+      if (textMark && (!marks || marks.length === 0 || marks.indexOf(textMark) > -1)) {
         e.preventDefault();
         state.toggleTextMark(selected.id, textMark);
         return;

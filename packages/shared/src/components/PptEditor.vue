@@ -103,9 +103,10 @@ import {
   markHotkeyScope,
   createMediaTextElement,
   resolveInsertItems,
+  resolveTextMarks,
 } from '@tthappy/ppt-core';
-import type { PptBizVariableNode, PptDocumentModel, PptElementModel, PptInsertItemId, PptMediaElement, PptSlideTypeOption } from '@tthappy/ppt-core';
-import { BIZ_VARIABLES_KEY, INSERT_ITEMS_KEY, MEDIA_OPTIONS_KEY, SLIDE_TYPES_KEY } from '../emitter';
+import type { PptBizVariableNode, PptDocumentModel, PptElementModel, PptInsertItemId, PptMediaElement, PptSlideTypeOption, PptTextMarkId } from '@tthappy/ppt-core';
+import { BIZ_VARIABLES_KEY, INSERT_ITEMS_KEY, MEDIA_OPTIONS_KEY, SLIDE_TYPES_KEY, TEXT_MARKS_KEY } from '../emitter';
 import { useSlides } from '../useSlides';
 import { useCanvasScale } from '../useCanvasScale';
 import type { MenuItem } from '../contextMenu';
@@ -135,6 +136,8 @@ export default defineComponent({
      *  未传或空数组时按缺省推导——基础条目恒显示，业务条目仅在 bizVariables / mediaOptions
      *  配置存在时显示（见 core resolveInsertItems） */
     insertItems: { type: Array as unknown as () => PptInsertItemId[], default: undefined },
+    /** 文本标记白名单（业务提供，不进文档数据，runtime type 须为 Array）：门控标记按钮与快捷键，未传时全部启用 */
+    textMarks: { type: Array as unknown as () => PptTextMarkId[], default: undefined },
     /** 图片上传钩子（编辑器级配置，不进文档数据）：背景图库上传时把 File 换成业务上传接口
      *  返回的外链 URL；不传则回退 base64 dataURL（仅适合本地演示，保存体积大） */
     uploadImage: { type: Function as unknown as PropType<(file: File) => Promise<string>>, default: undefined },
@@ -192,6 +195,18 @@ export default defineComponent({
     watch([() => props.insertItems, () => props.bizVariables, () => props.mediaOptions], syncInsertItems);
     syncInsertItems();
     provide(INSERT_ITEMS_KEY, insertItemsHolder.list);
+
+    // 文本标记白名单下发，变化时 splice 原地同步（引用不变）
+    const textMarksHolder = reactive({ list: resolveTextMarks(props.textMarks) });
+    watch(
+      () => props.textMarks,
+      (val) => {
+        const resolved = resolveTextMarks(val);
+        if (resolved.join() === textMarksHolder.list.join()) return;
+        textMarksHolder.list.splice(0, textMarksHolder.list.length, ...resolved);
+      },
+    );
+    provide(TEXT_MARKS_KEY, textMarksHolder.list);
 
     const initialDoc = props.document as PptDocumentModel | undefined;
     // 缺省页面类型随 slideTypes 配置下发（default 项优先，否则第一项）
@@ -385,8 +400,8 @@ export default defineComponent({
       if (!exists) closeElMenu();
     });
 
-    // 全局快捷键（元素级编辑：复制/粘贴/克隆/删除/微移/Escape）
-    const hotkeyHandler = createHotkeyHandler(state);
+    // 全局快捷键（元素级编辑：复制/粘贴/克隆/删除/微移/Escape），文本标记快捷键按白名单门控
+    const hotkeyHandler = createHotkeyHandler(state, { textMarks: textMarksHolder.list });
 
     // 编辑器根节点 mousedown：标记本实例为快捷键作用域（同页多实例互不干扰）
     function onEditorMouseDown() {

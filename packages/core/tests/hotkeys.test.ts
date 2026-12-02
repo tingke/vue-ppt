@@ -228,4 +228,20 @@ describe('createHotkeyHandler', () => {
     fire('Delete');
     expect(state.removeCalls).toEqual([state.selectedElement.value!.id]);
   });
+
+  it('text-marks 白名单外的 Mod+I / Mod+U 不响应，白名单内的 Mod+B 正常（同工具栏按钮显隐）', () => {
+    document.removeEventListener('keydown', handler);
+    const gated = createHotkeyHandler(state, { textMarks: ['bold'] });
+    document.addEventListener('keydown', gated);
+    try {
+      const id = state.selectedElement.value!.id;
+      fire('b', { ctrlKey: true });
+      fire('I', { metaKey: true });
+      fire('u', { ctrlKey: true });
+      expect(state.toggleCalls).toEqual([{ id, mark: 'bold' }]);
+    } finally {
+      document.removeEventListener('keydown', gated);
+      document.addEventListener('keydown', handler);
+    }
+  });
 });

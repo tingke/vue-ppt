@@ -163,6 +163,28 @@ const doc: PptDocumentModel = {
           color: '#303133',
           text: '「<span data-biz-tag="发布详情/方案名称">方案名称</span>」发布时间：<span data-biz-tag="发布详情/发布开始时间/yyyy-mm-dd">发布开始时间</span> · 第<span data-biz-tag="序号">序号</span>页',
         },
+        // 表格：单元格编辑态右键菜单（插入列左/右、插入行上/下、删除列、删除行）
+        {
+          id: 'h4',
+          type: 'table',
+          x: 60,
+          y: 330,
+          width: 840,
+          height: 150,
+          data: [
+            [
+              { id: 't11', text: '列头一' },
+              { id: 't12', text: '列头二' },
+              { id: 't13', text: '列头三' },
+            ],
+            [
+              { id: 't21', text: '' },
+              { id: 't22', text: '' },
+              { id: 't23', text: '' },
+            ],
+          ],
+          headerFill: '#ecf5ff',
+        },
       ],
     },
   ],

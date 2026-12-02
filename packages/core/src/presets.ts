@@ -77,3 +77,15 @@ export function resolveInsertItems(
     return true;
   });
 }
+
+/** 文本标记 id 全集（顺序即工具栏字体组按钮顺序）：业务经 text-marks 白名单配置显隐 */
+export const TEXT_MARK_IDS = ['bold', 'italic', 'underline', 'strike'] as const;
+
+/** 文本标记 id（见 TEXT_MARK_IDS） */
+export type PptTextMarkId = (typeof TEXT_MARK_IDS)[number];
+
+/** 解析文本标记白名单：未传或空数组时缺省全部启用（向后兼容） */
+export function resolveTextMarks(textMarks?: readonly PptTextMarkId[]): PptTextMarkId[] {
+  if (textMarks && textMarks.length) return [...textMarks];
+  return [...TEXT_MARK_IDS];
+}

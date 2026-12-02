@@ -26,3 +26,6 @@ export const SLIDE_TYPES_KEY = 'vpkSlideTypes';
 /** 插入条目白名单 inject key：编辑器宿主 provide（业务经 insert-items 配置下发，未配置时按
  *  bizVariables / mediaOptions 推导缺省），工具栏注入后按条目 id 门控显隐 */
 export const INSERT_ITEMS_KEY = 'vpkInsertItems';
+
+/** 文本标记白名单 inject key：编辑器宿主 provide（业务经 text-marks 配置下发），门控按钮显隐与快捷键 */
+export const TEXT_MARKS_KEY = 'vpkTextMarks';

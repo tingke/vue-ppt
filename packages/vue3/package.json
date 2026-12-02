@@ -1,6 +1,6 @@
 {
   "name": "@tthappy/ppt-vue3",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "publishConfig": { "access": "public" },
   "license": "MIT",
   "type": "module",

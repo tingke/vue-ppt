@@ -44,6 +44,8 @@ export interface TextEditorOptions {
   editable: boolean;
   /** 画布缩放比：渲染 px → 文档单位 */
   scale: number;
+  /** 文本标记白名单（PptTextMarkId）：名单外不注册快捷键、命令忽略；未传时全部启用 */
+  marks?: readonly string[];
   /** 输入（含命令）后的内容与高度回写，已做 300ms 防抖 */
   onInput?(text: string, height: number): void;
   onFocus?(): void;
@@ -72,12 +74,12 @@ export class TextEditor {
     this.options = options;
     this.editableState = options.editable;
 
-    const markCommands: Record<string, Command> = {
-      'Mod-b': toggleMark(richSchema.marks.strong),
-      'Mod-i': toggleMark(richSchema.marks.em),
-      'Mod-u': toggleMark(richSchema.marks.underline),
-      'Mod-Shift-x': toggleMark(richSchema.marks.strikethrough),
-    };
+    // 白名单门控：名单外的标记不注册快捷键
+    const markCommands: Record<string, Command> = {};
+    if (this.markEnabled('bold')) markCommands['Mod-b'] = toggleMark(richSchema.marks.strong);
+    if (this.markEnabled('italic')) markCommands['Mod-i'] = toggleMark(richSchema.marks.em);
+    if (this.markEnabled('underline')) markCommands['Mod-u'] = toggleMark(richSchema.marks.underline);
+    if (this.markEnabled('strike')) markCommands['Mod-Shift-x'] = toggleMark(richSchema.marks.strikethrough);
 
     const state = EditorState.create({
       doc: parseContent(options.content),
@@ -156,8 +158,19 @@ export class TextEditor {
     this.view.focus();
   }
 
+  /** 标记是否在白名单内（未配置视为全量启用） */
+  private markEnabled(id: string): boolean {
+    const marks = this.options.marks;
+    return !marks || marks.length === 0 || marks.indexOf(id) > -1;
+  }
+
   /** 选区为空时自动全选后执行命令 */
   execCommand(action: RichTextAction): void {
+    // 白名单外的标记命令直接忽略（不触发选区变化）
+    const commandMarkId: Record<string, string> = { bold: 'bold', italic: 'italic', underline: 'underline', strikeThrough: 'strike' };
+    const markId = commandMarkId[action.command];
+    if (markId && !this.markEnabled(markId)) return;
+
     let { state } = this.view;
     if (state.selection.empty) {
       this.view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, 0, state.doc.content.size)));

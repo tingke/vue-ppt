@@ -439,8 +439,12 @@ export default defineComponent({
     }
 
     // 表格单元格编辑提交：回写 data（二维数组），经 element-update 写入 store
-    function onTableCellUpdate(el: PptElementModel, data: PptTableCell[][]) {
-      emit('element-update', { id: el.id, patch: { data } });
+    function onTableCellUpdate(el: PptElementModel, payload: { data: PptTableCell[][]; colWidths?: number[] }) {
+      // colWidths 为空时不携带（未配置走均分）
+      const patch: Partial<PptElementModel> = payload.colWidths && payload.colWidths.length
+        ? { data: payload.data, colWidths: payload.colWidths }
+        : { data: payload.data };
+      emit('element-update', { id: el.id, patch });
     }
 
     onUnmounted(() => {

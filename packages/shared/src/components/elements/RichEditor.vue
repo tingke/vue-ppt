@@ -5,10 +5,11 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, onBeforeUnmount, onMounted, ref, watch } from '@vpk/vue-api';
+import { defineComponent, inject, onBeforeUnmount, onMounted, ref, watch } from '@vpk/vue-api';
 import type { PropType } from '@vpk/vue-api';
-import { TextEditor } from '@tthappy/ppt-core';
+import { TEXT_MARK_IDS, TextEditor } from '@tthappy/ppt-core';
 import type { RichTextAction, RichTextState } from '@tthappy/ppt-core';
+import { TEXT_MARKS_KEY } from '../../emitter';
 
 /** 父组件经模板 ref 调用的公开实例方法（execCommand / insertBizTag） */
 export interface RichEditorApi {
@@ -31,12 +32,16 @@ export default defineComponent({
     const containerRef = ref<HTMLElement | null>(null);
     let editor: TextEditor | null = null;
 
+    // 文本标记白名单（编辑器 provide）：禁用的标记不注册快捷键、命令忽略
+    const textMarks = inject<string[]>(TEXT_MARKS_KEY, [...TEXT_MARK_IDS]);
+
     onMounted(() => {
       editor = TextEditor.create({
         dom: containerRef.value as Element,
         content: props.value,
         editable: props.editable,
         scale: props.scale,
+        marks: textMarks,
         onInput: (text, height) => emit('input', { text, height }),
         onFocus: () => emit('focus'),
         onBlur: (payload) => emit('blur', payload),

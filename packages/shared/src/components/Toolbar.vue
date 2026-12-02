@@ -104,14 +104,15 @@
               />
             </div>
 
-            <button type="button" class="vpk-icon-btn bold-btn" title="加粗" :disabled="!caps.bold"
+            <!-- 编辑态：作用于选中文字（富文本）；非编辑态禁用（加粗可作用于整元素）；
+                 按钮按 text-marks 白名单显隐 -->
+            <button v-if="showMark('bold')" type="button" class="vpk-icon-btn bold-btn" title="加粗" :disabled="!caps.bold"
               :class="{ active: displayState.bold }" @mousedown.prevent @click="onBoldClick">B</button>
-            <!-- 编辑态：作用于选中文字（富文本）；非编辑态禁用 -->
-            <button type="button" class="vpk-icon-btn italic-btn" title="斜体" :disabled="!isEditingText"
+            <button v-if="showMark('italic')" type="button" class="vpk-icon-btn italic-btn" title="斜体" :disabled="!isEditingText"
               :class="{ active: displayState.italic }" @mousedown.prevent @click="execRichText('italic')">I</button>
-            <button type="button" class="vpk-icon-btn underline-btn" title="下划线" :disabled="!isEditingText"
+            <button v-if="showMark('underline')" type="button" class="vpk-icon-btn underline-btn" title="下划线" :disabled="!isEditingText"
               :class="{ active: displayState.underline }" @mousedown.prevent @click="execRichText('underline')">U</button>
-            <button type="button" class="vpk-icon-btn strike-btn" title="删除线" :disabled="!isEditingText"
+            <button v-if="showMark('strike')" type="button" class="vpk-icon-btn strike-btn" title="删除线" :disabled="!isEditingText"
               :class="{ active: displayState.strikeThrough }" @mousedown.prevent @click="execRichText('strikeThrough')">S</button>
           </div>
         </div>
@@ -290,6 +291,7 @@ import {
   ORDER_OPTIONS,
   RICH_TEXT_COMMAND,
   RICH_TEXT_STATE,
+  TEXT_MARK_IDS,
   TOOLBAR_ICONS,
   DEFAULT_TEXT_COLOR,
   createBizTextElement,
@@ -299,8 +301,8 @@ import {
   readFileAsImage,
   stripRichTextStyle,
 } from '@tthappy/ppt-core';
-import type { EditorEmitter, PptDocumentModel, PptElementModel, PptImageElement, PptInsertItemId, PptTableCell, PptSlideTypeOption, PptTableElement, PptTextAlign, PptTextElement, RichTextState } from '@tthappy/ppt-core';
-import { INSERT_ITEMS_KEY, sharedEmitter, SLIDE_TYPES_KEY } from '../emitter';
+import type { EditorEmitter, PptDocumentModel, PptElementModel, PptImageElement, PptInsertItemId, PptTableCell, PptSlideTypeOption, PptTableElement, PptTextAlign, PptTextElement, PptTextMarkId, RichTextState } from '@tthappy/ppt-core';
+import { INSERT_ITEMS_KEY, sharedEmitter, SLIDE_TYPES_KEY, TEXT_MARKS_KEY } from '../emitter';
 import { useToolbarPopups } from '../useToolbarPopups';
 import { useSlides } from '../useSlides';
 import ColorPopup from './toolbar/ColorPopup.vue';
@@ -479,6 +481,9 @@ export default defineComponent({
     // 脱离编辑器树单独使用 Toolbar 时缺省全部显示
     const insertItems = inject<PptInsertItemId[]>(INSERT_ITEMS_KEY, [...INSERT_ITEM_IDS]);
     const showInsert = (id: PptInsertItemId) => insertItems.indexOf(id) > -1;
+    // 文本标记白名单：编辑器按 text-marks 配置 provide，按标记 id 门控按钮显隐
+    const textMarks = inject<PptTextMarkId[]>(TEXT_MARKS_KEY, [...TEXT_MARK_IDS]);
+    const showMark = (id: PptTextMarkId) => textMarks.indexOf(id) > -1;
     const icons = TOOLBAR_ICONS;
     const alignIcons = ALIGN_ICONS;
     const orderIcons = ORDER_ICONS;
@@ -741,6 +746,7 @@ export default defineComponent({
     return {
       rootRef,
       showInsert,
+      showMark,
       selectedEl,
       textEl,
       tableEl,

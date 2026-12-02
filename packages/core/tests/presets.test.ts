@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { INSERT_ITEM_IDS, resolveInsertItems } from '../src/presets';
+import { INSERT_ITEM_IDS, TEXT_MARK_IDS, resolveInsertItems, resolveTextMarks } from '../src/presets';
 import type { PptBizVariableNode } from '../src/index';
 
 const vars: PptBizVariableNode[] = [{ label: '方案名称', value: 'name' }];
@@ -22,5 +22,17 @@ describe('resolveInsertItems', () => {
     expect(resolveInsertItems(undefined, vars)).toEqual(['slide', 'background', 'bizText', 'bizTable', 'text', 'image', 'table']);
     expect(resolveInsertItems(undefined, [], opts)).toEqual(['slide', 'background', 'media', 'text', 'image', 'table']);
     expect(resolveInsertItems(undefined, vars, opts)).toEqual([...INSERT_ITEM_IDS]);
+  });
+});
+
+describe('resolveTextMarks', () => {
+  it('未配置或空数组视同全量启用（向后兼容）', () => {
+    expect(resolveTextMarks()).toEqual([...TEXT_MARK_IDS]);
+    expect(resolveTextMarks([])).toEqual([...TEXT_MARK_IDS]);
+  });
+
+  it('显式白名单原样采用（业务可只保留加粗，隐藏斜体 / 下划线 / 删除线）', () => {
+    expect(resolveTextMarks(['bold'])).toEqual(['bold']);
+    expect(resolveTextMarks(['bold', 'underline'])).toEqual(['bold', 'underline']);
   });
 });

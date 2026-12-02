@@ -188,3 +188,25 @@ describe('TextEditor isEmpty（checkEmptyText 语义）', () => {
     editor.destroy();
   });
 });
+
+describe('TextEditor marks 白名单（封禁入口，已有内容渲染不受影响）', () => {
+  it('白名单外的命令被忽略，白名单内的命令正常生效', () => {
+    const dom = document.createElement('div');
+    const editor = TextEditor.create({ dom, content: '<p>ab</p>', editable: true, scale: 1, marks: ['bold'] });
+    editor.execCommand({ command: 'italic' });
+    editor.execCommand({ command: 'underline' });
+    editor.execCommand({ command: 'strikeThrough' });
+    expect(editor.getContent()).toBe('<p>ab</p>');
+    editor.execCommand({ command: 'bold' });
+    expect(editor.getContent()).toContain('font-weight: bold');
+    editor.destroy();
+  });
+
+  it('未配置 marks 时全部命令可用（向后兼容）', () => {
+    const dom = document.createElement('div');
+    const editor = TextEditor.create({ dom, content: '<p>ab</p>', editable: true, scale: 1 });
+    editor.execCommand({ command: 'italic' });
+    expect(editor.getContent()).toContain('font-style: italic');
+    editor.destroy();
+  });
+});
