@@ -3,10 +3,11 @@
  * - Ctrl/Cmd + C 复制到剪贴板、Ctrl/Cmd + V 粘贴、Ctrl/Cmd + D 直接克隆
  * - Delete / Backspace 删除选中元素
  * - 方向键微移 1 单位（Shift ×10）
+ * - 选中文本元素（未进入编辑态）时 Ctrl/Cmd + B / I / U：整元素加粗 / 斜体 / 下划线切换（同工具栏按钮）
  * - Escape 退出元素编辑态，再按取消选中
  *
  * 焦点在富文本编辑器（.ProseMirror）/ 表单控件内时不接管：
- * 富文本命令（加粗等）与系统复制粘贴优先；富文本内的 Escape 由编辑器自行处理（提交编辑）。
+ * 富文本命令（加粗等，由编辑器键盘映射作用于选中文字）与系统复制粘贴优先；富文本内的 Escape 由编辑器自行处理（提交编辑）。
  *
  * 说明：处理器为 document 级监听，同一页面挂载多个编辑器实例时按键会作用于
  * 每个实例（与 useCanvasScale 的缩放快捷键一致）；单实例为主场景。
@@ -24,6 +25,8 @@ export interface HotkeyState {
   copyElement(id: string): void;
   removeElement(id: string): void;
   updateElement(id: string, props: Partial<PptElementModel>, options?: { historyTag?: string }): void;
+  /** 文本元素（未进入编辑态）的整元素标记切换：Mod+B / I / U，语义同工具栏按钮 */
+  toggleTextMark(id: string, mark: 'bold' | 'italic' | 'underline'): void;
   undo(): void;
   redo(): void;
 }
@@ -55,6 +58,9 @@ const ARROW_DELTAS: Record<string, [number, number]> = {
   ArrowRight: [1, 0],
 };
 
+/** 文本元素整元素标记快捷键（不含 Shift / Alt 组合） */
+const TEXT_MARK_KEYS: Record<string, 'bold' | 'italic' | 'underline'> = { b: 'bold', i: 'italic', u: 'underline' };
+
 export function createHotkeyHandler(state: HotkeyState): (e: KeyboardEvent) => void {
   return (e: KeyboardEvent) => {
     // 多实例作用域：最近交互实例以外的 handler 直接放行（单实例 / 未交互时全生效）
@@ -77,6 +83,17 @@ export function createHotkeyHandler(state: HotkeyState): (e: KeyboardEvent) => v
 
     const mod = e.ctrlKey || e.metaKey;
     const selected = state.selectedElement.value;
+
+    // 文本元素选中（未进入编辑态）：Mod+B / I / U 与工具栏按钮等价，作用于整元素
+    // （编辑态的按键已在上方按 isEditableTarget 放行，由 ProseMirror 键盘映射作用于选中文字）
+    if (mod && !e.shiftKey && !e.altKey && selected && (selected.type === 'text' || selected.type === 'bizText')) {
+      const textMark = TEXT_MARK_KEYS[e.key.toLowerCase()];
+      if (textMark) {
+        e.preventDefault();
+        state.toggleTextMark(selected.id, textMark);
+        return;
+      }
+    }
 
     // 撤销 / 重做：Cmd/Ctrl+Z（按住 Shift 反转为重做，兼容 Mac 惯例）、Cmd/Ctrl+Y。
     // 焦点在富文本内时已在上方放行：编辑中的文字由 ProseMirror 内部历史处理，

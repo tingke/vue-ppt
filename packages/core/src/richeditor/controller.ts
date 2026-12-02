@@ -31,6 +31,10 @@ export interface RichTextState {
   foreColor?: string;
   fontName?: string;
   fontSize?: string;
+  /** 命令投递目标：编辑器所属元素 id（单元格编辑器为 cell.id），工具栏回发命令时作 target */
+  target?: string;
+  /** 顶层元素 id（单元格编辑器为所属表格 id，普通文本元素与 target 相同）：工具栏据此判定状态归属 */
+  ownerId?: string;
 }
 
 export interface TextEditorOptions {

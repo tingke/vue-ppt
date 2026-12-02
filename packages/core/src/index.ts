@@ -135,6 +135,8 @@ export interface PptTableCell {
   text: string;
   colspan?: number;
   rowspan?: number;
+  /** 单元格单独对齐（编辑态下点对齐按钮写入该格），缺省继承表格级 align */
+  align?: PptTextAlign;
 }
 
 export interface PptTableElement extends PptBaseElement {
@@ -152,6 +154,14 @@ export interface PptTableElement extends PptBaseElement {
   headerColor?: string;
   fontSize?: number;
   color?: string;
+  /** 字体族（整表），缺省继承页面字体 */
+  fontFamily?: string;
+  /** 整表加粗，缺省不加粗 */
+  bold?: boolean;
+  /** 整表水平对齐（作用于每个单元格），缺省 left */
+  align?: PptTextAlign;
+  /** 整表背景色（所有单元格底色；表头行有 headerFill 时以 headerFill 为准），空字符串表示无填充 */
+  fill?: string;
 }
 
 /**
@@ -189,6 +199,63 @@ export function stripRichTextStyle(html: string, styleProps: string[]): string {
   };
   walk(doc.body);
   return doc.body.innerHTML;
+}
+
+/** 富文本标记 → 表达该标记的标签 / span 样式声明（编辑器序列化为 span[style]，兼容 i/u/s 标签） */
+const RICH_MARK_TAGS = {
+  i: { tags: ['I', 'EM'], styleProp: 'font-style', styleRe: /font-style\s*:\s*italic/i },
+  u: { tags: ['U'], styleProp: 'text-decoration', styleRe: /text-decoration\s*:[^;]*\bunderline\b/i },
+  s: { tags: ['S', 'STRIKE'], styleProp: 'text-decoration', styleRe: /text-decoration\s*:[^;]*line-through/i },
+} as const;
+
+export type RichTextMark = keyof typeof RICH_MARK_TAGS;
+
+/**
+ * 整元素级切换富文本标记（斜体 i / 下划线 u / 删除线 s）：对所有文本节点统一加 / 去标记。
+ * 全部非空文本均已带该标记 → 移除（解除标签包裹并清掉 span 上的同类样式）；否则 → 为未覆盖的文本节点补齐。
+ * 用于元素选中（未进入编辑态）时的 Mod+I / U 等快捷键：元素模型无对应字段，直接改富文本内容。
+ */
+export function toggleRichTextMark(html: string, mark: RichTextMark): string {
+  if (!html) return html;
+  const { tags, styleProp, styleRe } = RICH_MARK_TAGS[mark];
+  const tagSet = new Set<string>(tags);
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  // 文本节点是否已被该标记覆盖（祖先标签，或 span 上的同类样式声明）
+  const covered = (node: Node): boolean => {
+    for (let el = node.parentElement; el && el.tagName !== 'BODY'; el = el.parentElement) {
+      if (tagSet.has(el.tagName)) return true;
+      if (el.tagName === 'SPAN' && styleRe.test(el.getAttribute('style') || '')) return true;
+    }
+    return false;
+  };
+  const texts: Text[] = [];
+  const collect = (node: Node) => {
+    Array.from(node.childNodes).forEach((child) => {
+      if (child.nodeType === Node.TEXT_NODE) {
+        if (/\S/.test(child.nodeValue || '')) texts.push(child as Text);
+      } else if (child.nodeType === Node.ELEMENT_NODE) {
+        collect(child);
+      }
+    });
+  };
+  collect(doc.body);
+  if (!texts.length) return html;
+  if (!texts.every(covered)) {
+    texts.filter((t) => !covered(t)).forEach((t) => {
+      const wrap = doc.createElement(mark);
+      t.parentNode!.insertBefore(wrap, t);
+      wrap.appendChild(t);
+    });
+    return doc.body.innerHTML;
+  }
+  // 全部已带标记 → 移除：解除标签包裹（保留子节点），再清掉 span 上的同类样式声明
+  doc.body.querySelectorAll(tags.join(',')).forEach((el) => {
+    const parent = el.parentNode;
+    if (!parent) return;
+    while (el.firstChild) parent.insertBefore(el.firstChild, el);
+    parent.removeChild(el);
+  });
+  return stripRichTextStyle(doc.body.innerHTML, [styleProp]);
 }
 
 /** Placeholder API. A real implementation must unzip and parse OOXML relationships. */

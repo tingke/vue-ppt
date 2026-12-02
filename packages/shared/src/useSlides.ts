@@ -9,8 +9,8 @@
  * - 外部文档深拷贝接管，避免双向渗透；与 packages/{vue2,vue3}/src/useSlides.ts 的 shim 转发配套
  */
 import { reactive, computed, set, del } from '@vpk/vue-api';
-import { createEmptyDocument, createHistory, genId } from '@tthappy/ppt-core';
-import type { PptDocumentModel, PptElementModel, PptSlideModel } from '@tthappy/ppt-core';
+import { createEmptyDocument, createHistory, genId, stripRichTextStyle, toggleRichTextMark } from '@tthappy/ppt-core';
+import type { PptDocumentModel, PptElementModel, PptSlideModel, PptTextElement } from '@tthappy/ppt-core';
 
 // 元素 / 页面深拷贝：doc 为 reactive Proxy，structuredClone 无法克隆（DataCloneError），
 // 统一走 JSON 序列化（元素模型字段均为 JSON 兼容类型，vue2 需兼容不支持 structuredClone 的旧浏览器）
@@ -179,6 +179,20 @@ export function useSlides(options?: { document?: PptDocumentModel; defaultSlideT
     recordHistory(options?.historyTag);
   }
 
+  // 文本元素整元素级标记切换（选中未进入编辑态时 Mod+B / I / U，语义同工具栏按钮）：
+  // bold 为元素字段（先清内联 font-weight，否则内联压过元素级）；
+  // italic / underline 无元素字段，直接改富文本内容（统一加 / 去标记）
+  function toggleTextMark(id: string, mark: 'bold' | 'italic' | 'underline') {
+    const el = doc.slides[slideIndex.value]?.elements.find((e) => e.id === id);
+    if (!el || (el.type !== 'text' && el.type !== 'bizText')) return;
+    const text = el as PptTextElement;
+    if (mark === 'bold') {
+      updateElement(id, { text: stripRichTextStyle(text.text, ['font-weight']), bold: !text.bold });
+    } else {
+      updateElement(id, { text: toggleRichTextMark(text.text, mark === 'italic' ? 'i' : 'u') });
+    }
+  }
+
   // 向当前页插入元素，并默认选中
   function addElement(element: PptElementModel) {
     const slide = doc.slides[slideIndex.value];
@@ -317,6 +331,7 @@ export function useSlides(options?: { document?: PptDocumentModel; defaultSlideT
     moveSlide,
     setSlideType,
     updateElement,
+    toggleTextMark,
     addElement,
     removeElement,
     copyElement,

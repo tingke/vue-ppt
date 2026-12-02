@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { parseContent, serializeDoc } from '../src/richeditor/schema';
-import { sanitizeRichText, stripRichTextStyle } from '../src/index';
+import { sanitizeRichText, stripRichTextStyle, toggleRichTextMark } from '../src/index';
 import { TextEditor } from '../src/richeditor/controller';
 
 describe('schema parse/serialize', () => {
@@ -106,6 +106,37 @@ describe('stripRichTextStyle', () => {
     const out = stripRichTextStyle('<span style="COLOR: red; font-weight: bold">ab</span>', ['color']);
     expect(out).not.toContain('red');
     expect(out).toContain('font-weight: bold');
+  });
+});
+
+describe('toggleRichTextMark', () => {
+  it('纯文本 / 空串：加标记包裹整段，空串原样返回', () => {
+    expect(toggleRichTextMark('abc', 'i')).toBe('<i>abc</i>');
+    expect(toggleRichTextMark('', 'u')).toBe('');
+  });
+
+  it('部分文本已有标记：仅为未覆盖的文本节点补齐，已带标记的不重复嵌套', () => {
+    const out = toggleRichTextMark('<b>x</b><i>y</i>z', 'i');
+    expect(out).toBe('<b><i>x</i></b><i>y</i><i>z</i>');
+  });
+
+  it('编辑器序列化的 span 样式视为已覆盖（font-style / text-decoration）', () => {
+    expect(toggleRichTextMark('<span style="font-style: italic">a</span>', 'i')).toBe('<span>a</span>');
+    expect(toggleRichTextMark('<span style="text-decoration: underline">a</span>', 'u')).toBe('<span>a</span>');
+    // 切换下划线不影响已有斜体（u 包裹在文本节点外侧、span 内侧）
+    expect(toggleRichTextMark('<span style="font-style: italic">a</span>', 'u')).toBe(
+      '<span style="font-style: italic"><u>a</u></span>',
+    );
+  });
+
+  it('全部已带标记：解除标签包裹并清掉同类 span 样式，其他样式保留', () => {
+    const out = toggleRichTextMark('<span style="color: red; font-style: italic">a</span><em>b</em>', 'i');
+    expect(out).toBe('<span style="color: red">a</span>b');
+  });
+
+  it('混合覆盖时再按一次补齐（而非移除）', () => {
+    const out = toggleRichTextMark('<i>a</i>b', 'i');
+    expect(out).toBe('<i>a</i><i>b</i>');
   });
 });
 

@@ -52,10 +52,10 @@
 
         <span class="vpk-group-divider" />
 
-        <!-- 字体：字体 / 填充色 / 字号 / 字体颜色 / 加粗（仅文本元素可用） -->
+        <!-- 字体：字体 / 填充色 / 字号 / 字体颜色 / 加粗（文本元素可用；表格：字体 / 字号 / 颜色 / 加粗；单元格编辑态全部富文本命令） -->
         <div class="vpk-tool-group">
           <div class="vpk-group-items" :class="{ disabled: !isTextSelected }">
-            <select class="vpk-select font-select" title="字体" :disabled="!isTextSelected" :value="displayState.fontName"
+            <select class="vpk-select font-select" title="字体" :disabled="!caps.fontName" :value="displayState.fontName"
               @change="onFontNameChange($event)">
               <option value="">字体</option>
               <option v-for="f in fontFamilies" :key="f.label" :value="f.value" :style="{ fontFamily: f.value }">{{
@@ -63,12 +63,13 @@
             </select>
 
             <div class="vpk-tool-anchor">
-              <button type="button" class="vpk-color-btn" title="填充色" :disabled="!isTextSelected"
+              <!-- 填充色：文本元素为文本框底色，表格为整表背景（表头有 headerFill 时以表头为准） -->
+              <button type="button" class="vpk-color-btn" title="填充色" :disabled="!caps.fill"
                 :class="{ active: colorAnchor === 'fill' }" @mousedown.prevent
                 @click="toggleColorPicker('fill', $event)">
                 <span class="vpk-color-icon">
                   <span class="vpk-icon" v-html="icons.fill"></span>
-                  <i class="vpk-color-block" :style="{ background: (textEl && textEl.fill) || 'transparent' }" />
+                  <i class="vpk-color-block" :style="{ background: fillColorValue }" />
                 </span>
               </button>
               <ColorPopup
@@ -80,14 +81,14 @@
               />
             </div>
 
-            <select class="vpk-select size-select" title="字号" :disabled="!isTextSelected" :value="displayState.fontSize"
+            <select class="vpk-select size-select" title="字号" :disabled="!caps.size" :value="displayState.fontSize"
               @change="onFontSizeChange($event)">
               <option value="">字号</option>
               <option v-for="s in fontSizes" :key="s" :value="s">{{ s }}</option>
             </select>
 
             <div class="vpk-tool-anchor">
-              <button type="button" class="vpk-color-btn" title="字体颜色" :disabled="!isTextSelected"
+              <button type="button" class="vpk-color-btn" title="字体颜色" :disabled="!caps.color"
                 :class="{ active: colorAnchor === 'fontColor' }" @mousedown.prevent
                 @click="toggleColorPicker('fontColor', $event)">
                 <span class="vpk-color-icon">
@@ -103,7 +104,7 @@
               />
             </div>
 
-            <button type="button" class="vpk-icon-btn bold-btn" title="加粗" :disabled="!isTextSelected"
+            <button type="button" class="vpk-icon-btn bold-btn" title="加粗" :disabled="!caps.bold"
               :class="{ active: displayState.bold }" @mousedown.prevent @click="onBoldClick">B</button>
             <!-- 编辑态：作用于选中文字（富文本）；非编辑态禁用 -->
             <button type="button" class="vpk-icon-btn italic-btn" title="斜体" :disabled="!isEditingText"
@@ -117,16 +118,16 @@
 
         <span class="vpk-group-divider" />
 
-        <!-- 段落：对齐 / 行距（仅文本元素可用），图标数据取 core ALIGN_ICONS -->
+        <!-- 段落：对齐 / 行距，图标数据取 core ALIGN_ICONS（对齐：文本元素 / 表格级 / 单元格编辑态为该格单独对齐；行距：仅文本元素） -->
         <div class="vpk-tool-group">
-          <div class="vpk-group-items" :class="{ disabled: !isTextSelected }">
+          <div class="vpk-group-items" :class="{ disabled: !caps.paragraph }">
             <button v-for="a in alignOptions" :key="a.value" type="button" class="vpk-icon-btn" :title="a.label"
-              :disabled="!isTextSelected" :class="{ active: currentAlign === a.value }"
-              @click="updateText({ align: a.value })">
+              :disabled="!caps.align" :class="{ active: currentAlign === a.value }"
+              @click="onAlignChange(a.value)">
               <span class="vpk-icon" v-html="alignIcons[a.value]"></span>
             </button>
 
-            <select class="vpk-select lineheight-select" title="行距" :disabled="!isTextSelected" :value="lineHeightValue"
+            <select class="vpk-select lineheight-select" title="行距" :disabled="!caps.lineHeight" :value="lineHeightValue"
               @change="onLineHeightChange($event)">
               <option value="">行距</option>
               <option v-for="lh in lineHeights" :key="lh" :value="lh">{{ lh }}倍</option>
@@ -298,7 +299,7 @@ import {
   readFileAsImage,
   stripRichTextStyle,
 } from '@tthappy/ppt-core';
-import type { EditorEmitter, PptDocumentModel, PptElementModel, PptImageElement, PptInsertItemId, PptSlideTypeOption, PptTextAlign, PptTextElement, RichTextState } from '@tthappy/ppt-core';
+import type { EditorEmitter, PptDocumentModel, PptElementModel, PptImageElement, PptInsertItemId, PptTableCell, PptSlideTypeOption, PptTableElement, PptTextAlign, PptTextElement, RichTextState } from '@tthappy/ppt-core';
 import { INSERT_ITEMS_KEY, sharedEmitter, SLIDE_TYPES_KEY } from '../emitter';
 import { useToolbarPopups } from '../useToolbarPopups';
 import { useSlides } from '../useSlides';
@@ -330,33 +331,86 @@ export default defineComponent({
     // 模板中的 state 直接解析到 prop（同一对象引用，双端行为一致）
     const state = computed(() => props.state);
     const selectedEl = computed<PptElementModel | null>(() => (state.value && state.value.selectedElement.value) || null);
+    // 当前选中的文本元素（普通文本 / 业务文本）：字体组启用条件
     const textEl = computed<PptTextElement | null>(() => {
       const el = selectedEl.value;
       // 业务文本与文本元素样式字段一致：字体/段落等样式操作复用文本逻辑
       return el && (el.type === 'text' || el.type === 'bizText') ? (el as unknown as PptTextElement) : null;
     });
-    const isTextSelected = computed(() => !!textEl.value);
-    // 文本元素是否处于编辑态：编辑态下的格式命令作用于选中文字（富文本），否则作用于整元素
-    const isEditingText = computed(() => !!(selectedEl.value && state.value && state.value.editingElementId.value === selectedEl.value.id));
+    // 当前选中的表格（普通表格 / 富表格）：字号 / 字体颜色为表格级属性，选中即可编辑
+    const tableEl = computed<PptTableElement | null>(() => {
+      const el = selectedEl.value;
+      return el && (el.type === 'table' || el.type === 'bizTable') ? (el as unknown as PptTableElement) : null;
+    });
+    // 字体组是否有可作用目标（文本元素或表格；各项以 caps 为准）
+    const isTextSelected = computed(() => !!textEl.value || !!tableEl.value);
     const hasClipboard = computed(() => !!(state.value && state.value.clipboard.value));
 
     // 编辑态光标处富文本状态（RICH_TEXT_STATE 回显）
     const richtextState = ref<RichTextState | null>(null);
 
+    // 单元格编辑中：选中表格且编辑器回显的状态归属该表格（ownerId = 表格 id，target = cell.id）
+    const editingCellState = computed<RichTextState | null>(() => {
+      const table = tableEl.value;
+      const rt = richtextState.value;
+      return table && rt && rt.ownerId === table.id && rt.target ? rt : null;
+    });
+    // 正在编辑的单元格对象（target = cell.id），单元格单独对齐的读写目标
+    const editingCell = computed<PptTableCell | null>(() => {
+      const table = tableEl.value;
+      const cellId = editingCellState.value && editingCellState.value.target;
+      if (!table || !cellId) return null;
+      for (const row of table.data) {
+        const cell = row.find((c) => c.id === cellId);
+        if (cell) return cell;
+      }
+      return null;
+    });
+    // 文本元素是否处于编辑态：编辑态下的格式命令作用于选中文字（富文本），否则作用于整元素。
+    // 表格仅以单元格编辑态为准（editingElementId 对表格无意义）
+    const isEditingText = computed(() => {
+      const el = selectedEl.value;
+      if (!el || !state.value) return false;
+      if (el.type === 'table' || el.type === 'bizTable') return !!editingCellState.value;
+      return state.value.editingElementId.value === el.id;
+    });
+
+    // 字体组各项可用性：
+    // - 文本元素：全部可用（非编辑态改元素属性，编辑态改选中文字）
+    // - 表格非编辑态：字体 / 字号 / 颜色 / 加粗 / 对齐 / 填充（表格级属性，作用于整表；表头色 headerColor 独立）
+    // - 单元格编辑态：字体 / 字号 / 颜色 / 加粗 / 斜体 / 下划线 / 删除线（富文本命令，作用于选中文字）
+    // - 行距：仅文本元素（表格模型无对应字段）
+    const caps = computed(() => {
+      const text = !!textEl.value;
+      const cell = !!editingCellState.value;
+      const table = !!tableEl.value;
+      return {
+        fontName: text || cell || table,
+        size: text || cell || table,
+        color: text || cell || table,
+        bold: text || cell || table,
+        marks: isEditingText.value,
+        // 段落组整体可用（任一项可用）；对齐文本 / 表格均可，行距仅文本
+        paragraph: text || table,
+        align: text || table,
+        lineHeight: text,
+        fill: text || table,
+      };
+    });
+
     // 下拉与色块的显示值：编辑态跟随光标处样式（mark 回显），非编辑态取元素属性
+    // （文本元素全量字段；表格取字体 / 字号 / 颜色 / 加粗 / 对齐）
     const displayState = computed(() => {
       const rt = richtextState.value;
-      const el = textEl.value;
+      const text = textEl.value;
+      const table = tableEl.value;
       const isEditing = isEditingText.value;
+      const fontSize = isEditing ? rt && rt.fontSize : (text && text.fontSize) || (table && table.fontSize);
       return {
-        fontName: (isEditing ? rt && rt.fontName : el && el.fontFamily) ?? (el && el.fontFamily) ?? '',
-        fontSize: isEditing
-          ? (rt && rt.fontSize) ?? ''
-          : el && el.fontSize
-            ? String(el.fontSize)
-            : '',
-        foreColor: (isEditing ? rt && rt.foreColor : el && el.color) ?? '',
-        bold: isEditing ? !!(rt && rt.bold) : !!(el && el.bold),
+        fontName: (isEditing ? rt && rt.fontName : (text && text.fontFamily) || (table && table.fontFamily)) ?? '',
+        fontSize: fontSize ? String(fontSize) : '',
+        foreColor: (isEditing ? rt && rt.foreColor : (text && text.color) || (table && table.color)) ?? '',
+        bold: isEditing ? !!(rt && rt.bold) : !!(text && text.bold) || !!(table && table.bold),
         // 斜体/下划线/删除线仅存在于富文本 mark（无元素级属性）：非编辑态恒为 false
         italic: isEditing ? !!(rt && rt.italic) : false,
         underline: isEditing ? !!(rt && rt.underline) : false,
@@ -365,11 +419,22 @@ export default defineComponent({
     });
 
     const lineHeightValue = computed<string | number>(() => (textEl.value && textEl.value.lineHeight) ?? '');
-    const fontColorValue = computed(() => (textEl.value && textEl.value.color) ?? DEFAULT_TEXT_COLOR);
-    const currentAlign = computed<PptTextAlign>(() => (textEl.value && textEl.value.align) ?? 'left');
+    // 字体颜色：文本元素颜色 → 表格颜色 → 默认
+    const fontColorValue = computed(
+      () => (textEl.value && textEl.value.color) || (tableEl.value && tableEl.value.color) || DEFAULT_TEXT_COLOR,
+    );
+    // 对齐：单元格编辑态 → 该单元格（单独 align，缺省继承表格）→ 文本元素 → 表格 → 默认
+    const currentAlign = computed<PptTextAlign>(() => {
+      if (editingCell.value) return (editingCell.value.align as PptTextAlign | undefined) ?? tableEl.value?.align ?? 'left';
+      return (textEl.value && textEl.value.align) || (tableEl.value && tableEl.value.align) || 'left';
+    });
+    // 填充色色块：文本元素 → 表格 → 透明
+    const fillColorValue = computed(
+      () => (textEl.value && textEl.value.fill) || (tableEl.value && tableEl.value.fill) || 'transparent',
+    );
     const currentColor = computed(() => {
-      if (colorAnchor.value === 'fill') return (textEl.value && textEl.value.fill) ?? '#ffffff';
-      if (colorAnchor.value === 'fontColor') return (textEl.value && textEl.value.color) ?? DEFAULT_TEXT_COLOR;
+      if (colorAnchor.value === 'fill') return fillColorValue.value === 'transparent' ? '#ffffff' : fillColorValue.value;
+      if (colorAnchor.value === 'fontColor') return fontColorValue.value;
       return '#000000';
     });
 
@@ -463,9 +528,15 @@ export default defineComponent({
     }
 
     // 富文本命令：编辑态下作用于选中文字
-    // 携带 target（元素 id），编辑器侧仅响应自身元素，防止命令误投递
+    // 携带 target（元素 id），编辑器侧仅响应自身元素，防止命令误投递：
+    // 文本元素为元素 id；单元格编辑态为 cell.id（编辑器伪元素 id，见 TableElement）
     // 模板上 @mousedown.prevent 保持编辑区焦点与选区
     function execRichText(command: string, value?: string) {
+      const cellRt = editingCellState.value;
+      if (cellRt) {
+        emitter.emit(RICH_TEXT_COMMAND, { command, value, target: cellRt.target });
+        return;
+      }
       const el = textEl.value;
       if (!el) return;
       emitter.emit(RICH_TEXT_COMMAND, { command, value, target: el.id });
@@ -477,11 +548,17 @@ export default defineComponent({
     }
 
     // 字体：编辑态作用于选中文字（富文本 mark），非编辑态作用于整元素
-    // 非编辑态先清除内联 font-family，避免已富文本设置的内联样式压过元素级属性
+    // 非编辑态先清除内联 font-family，避免已富文本设置的内联样式压过元素级属性；
+    // 表格非编辑态为表格级字体（单元格内已有内联 font-family 的仍以内联为准，同字号 / 颜色）
     function onFontNameChange(e: Event) {
       const value = (e.target as HTMLSelectElement).value;
       if (isEditingText.value) {
         execRichText('fontName', value || undefined);
+        return;
+      }
+      const table = tableEl.value;
+      if (table) {
+        if (state.value) state.value.updateElement(table.id, { fontFamily: value || undefined });
         return;
       }
       const el = textEl.value;
@@ -489,11 +566,17 @@ export default defineComponent({
       updateText({ text: stripRichTextStyle(el.text, ['font-family']), fontFamily: value || undefined });
     }
 
-    // 字号：编辑态选区级字号 mark，非编辑态元素级字号（同样先清内联 font-size）
+    // 字号：编辑态选区级字号 mark，非编辑态元素级字号（同样先清内联 font-size）；
+    // 表格非编辑态为表格级字号（表头 / 单元格同字号）
     function onFontSizeChange(e: Event) {
       const value = (e.target as HTMLSelectElement).value;
       if (isEditingText.value) {
         execRichText('fontSize', value || undefined);
+        return;
+      }
+      const table = tableEl.value;
+      if (table) {
+        if (state.value) state.value.updateElement(table.id, { fontSize: Number(value) || undefined });
         return;
       }
       const el = textEl.value;
@@ -508,10 +591,16 @@ export default defineComponent({
     }
 
     // 加粗：编辑态富文本命令；非编辑态清除内联字重后切换整元素加粗
-    // （否则已富文本加粗的内联 span 会压过元素级 bold，表现为"点了没变化"）
+    // （否则已富文本加粗的内联 span 会压过元素级 bold，表现为"点了没变化"）；
+    // 表格非编辑态为表格级加粗（作用于整表，含表头）
     function onBoldClick() {
       if (isEditingText.value) {
         execRichText('bold');
+        return;
+      }
+      const table = tableEl.value;
+      if (table) {
+        if (state.value) state.value.updateElement(table.id, { bold: !table.bold });
         return;
       }
       const el = textEl.value;
@@ -519,18 +608,48 @@ export default defineComponent({
       updateText({ text: stripRichTextStyle(el.text, ['font-weight']), bold: !el.bold });
     }
 
+    // 对齐：单元格编辑态写入该单元格的单独 align（整表 data 换新引用，进入撤销历史）；
+    // 表格非编辑态为表格级属性（作用于每个单元格）；文本元素为元素级属性
+    function onAlignChange(align: PptTextAlign) {
+      const table = tableEl.value;
+      if (table && state.value) {
+        const cell = editingCell.value;
+        if (cell) {
+          state.value.updateElement(table.id, {
+            data: table.data.map((row) => row.map((c) => (c.id === cell.id ? { ...c, align } : c))),
+          });
+          return;
+        }
+        state.value.updateElement(table.id, { align });
+        return;
+      }
+      updateText({ align });
+    }
+
     function applyColor(color: string) {
-      // 填充色始终作用于文本框；字体颜色在编辑态作用于选中文字（富文本）
-      if (colorAnchor.value === 'fill') updateText({ fill: color });
-      else if (colorAnchor.value === 'fontColor') {
-        const el = textEl.value;
-        if (!el) return;
+      // 填充色始终作用于整体（文本框 / 整表背景，'' 为无填充）；字体颜色在编辑态作用于选中文字（富文本），
+      // 表格非编辑态为表格级颜色（表头色 headerColor 独立，不受影响）
+      if (colorAnchor.value === 'fill') {
+        const fillTable = tableEl.value;
+        if (fillTable) {
+          if (state.value) state.value.updateElement(fillTable.id, { fill: color });
+          return;
+        }
+        updateText({ fill: color });
+      } else if (colorAnchor.value === 'fontColor') {
         if (isEditingText.value) {
           execRichText('foreColor', color);
-        } else {
-          // 非编辑态作用于整元素：先清除内联 color（否则内联 span 压过元素级颜色）
-          updateText({ text: stripRichTextStyle(el.text, ['color']), color });
+          return;
         }
+        const table = tableEl.value;
+        if (table) {
+          if (state.value) state.value.updateElement(table.id, { color });
+          return;
+        }
+        const el = textEl.value;
+        if (!el) return;
+        // 非编辑态作用于整元素：先清除内联 color（否则内联 span 压过元素级颜色）
+        updateText({ text: stripRichTextStyle(el.text, ['color']), color });
       }
     }
 
@@ -624,12 +743,15 @@ export default defineComponent({
       showInsert,
       selectedEl,
       textEl,
+      tableEl,
       isTextSelected,
       isEditingText,
+      caps,
       hasClipboard,
       displayState,
       lineHeightValue,
       fontColorValue,
+      fillColorValue,
       currentAlign,
       currentColor,
       colorAnchor,
@@ -665,6 +787,7 @@ export default defineComponent({
       onFontSizeChange,
       onLineHeightChange,
       onBoldClick,
+      onAlignChange,
       applyColor,
       updatePosition,
       emitInsert,

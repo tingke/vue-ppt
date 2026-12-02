@@ -55,6 +55,8 @@ export default defineComponent({
     editing: { type: Boolean, default: false },
     /** 静态渲染（缩略图等）：不创建编辑器实例，仅输出过滤后的 HTML */
     static: { type: Boolean, default: false },
+    /** 所属顶层元素 id（富表格单元格编辑器传表格 id；缺省为自身 id）：富文本状态回显时携带 */
+    ownerId: { type: String, default: undefined },
   },
   emits: ['commit', 'update'],
   setup(props, { emit }) {
@@ -114,8 +116,9 @@ export default defineComponent({
     }
 
     // 编辑中光标状态回显给工具栏（加粗高亮、字号/字体/颜色跟随光标处样式）
+    // 携带 target（命令投递目标 = 自身 id）与 ownerId（顶层元素 id）
     function onSelection(state: RichTextState) {
-      emitter.emit(RICH_TEXT_STATE, state);
+      emitter.emit(RICH_TEXT_STATE, { ...state, target: props.element.id, ownerId: props.ownerId || props.element.id });
     }
 
     // 工具栏富文本命令 → 编辑器执行

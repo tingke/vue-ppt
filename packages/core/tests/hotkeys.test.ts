@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { createHotkeyHandler, markHotkeyScope, type HotkeyState } from '../src/hotkeys';
-import { createTextElement } from '../src/factory';
+import { createTableElement, createTextElement } from '../src/factory';
 
 function createState(): HotkeyState & {
   clipboardCalls: string[];
@@ -9,6 +9,7 @@ function createState(): HotkeyState & {
   copyCalls: string[];
   removeCalls: string[];
   updates: { id: string; props: Record<string, unknown> }[];
+  toggleCalls: { id: string; mark: string }[];
   undoCalls: number;
   redoCalls: number;
 } {
@@ -23,6 +24,7 @@ function createState(): HotkeyState & {
     copyCalls: [],
     removeCalls: [],
     updates: [],
+    toggleCalls: [],
     undoCalls: 0,
     redoCalls: 0,
     setClipboard(id: string) {
@@ -40,6 +42,9 @@ function createState(): HotkeyState & {
     },
     updateElement(id: string, props) {
       this.updates.push({ id, props });
+    },
+    toggleTextMark(id: string, mark) {
+      this.toggleCalls.push({ id, mark });
     },
     undo() {
       this.undoCalls += 1;
@@ -103,6 +108,40 @@ describe('createHotkeyHandler', () => {
     fire('Delete');
     fire('Backspace');
     expect(state.removeCalls).toEqual([state.selectedElement.value!.id, state.selectedElement.value!.id]);
+  });
+
+  it('选中文本元素时 Ctrl/Cmd + B / I / U 触发整元素标记切换并阻止默认行为', () => {
+    const id = state.selectedElement.value!.id;
+    expect(fire('b', { ctrlKey: true }).defaultPrevented).toBe(true);
+    fire('I', { metaKey: true });
+    fire('u', { ctrlKey: true });
+    expect(state.toggleCalls).toEqual([
+      { id, mark: 'bold' },
+      { id, mark: 'italic' },
+      { id, mark: 'underline' },
+    ]);
+  });
+
+  it('带 Shift / Alt 的组合不触发文本标记切换', () => {
+    fire('b', { ctrlKey: true, shiftKey: true });
+    fire('b', { ctrlKey: true, altKey: true });
+    expect(state.toggleCalls).toEqual([]);
+  });
+
+  it('非文本元素（表格）不响应 Ctrl/Cmd + B / I / U', () => {
+    state.selectedElement.value = createTableElement({ row: 2, col: 2 });
+    state.selectedElementId.value = state.selectedElement.value.id;
+    fire('b', { ctrlKey: true });
+    expect(state.toggleCalls).toEqual([]);
+  });
+
+  it('焦点在富文本内时 B / I / U 不接管（ProseMirror 键盘映射作用于选中文字）', () => {
+    const editable = document.createElement('div');
+    editable.className = 'ProseMirror';
+    document.body.appendChild(editable);
+    keydown(editable, 'b', { ctrlKey: true });
+    expect(state.toggleCalls).toEqual([]);
+    editable.remove();
   });
 
   it('Ctrl/Cmd + Z 撤销，Shift 反转为重做，Ctrl/Cmd + Y 重做', () => {

@@ -62,8 +62,8 @@ export default defineComponent({
       Math.max(0, Math.min(props.element.width * props.scale * (4 / 3), props.element.height * props.scale))
     );
 
-    // 占位/已选文案：未选照片提示操作，已选显示所选末级名称
-    const placeholderText = computed(() => (props.element.optionPath || '').split('/').pop() || '点击选择照片');
+    // 占位/已选文案：未选照片提示操作，已选显示完整层级路径（末级「拍照第N张」无法区分类型）
+    const placeholderText = computed(() => (props.element.optionPath || '').replace(/\//g, ' / ') || '点击选择照片');
 
     // 已选照片时文案高亮为主题色
     const hasOption = computed(() => !!props.element.optionPath);
@@ -101,7 +101,7 @@ export default defineComponent({
       dropdownVisible.value = false;
     }
 
-    // 级联选中：记录完整路径，图片角标回显末级
+    // 级联选中：记录完整路径，图片占位回显完整层级
     function onPickOption(tag: { key: string; label: string }) {
       dropdownVisible.value = false;
       emit('option', { optionPath: tag.key });

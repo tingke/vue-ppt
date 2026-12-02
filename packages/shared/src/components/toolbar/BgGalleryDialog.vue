@@ -1,14 +1,17 @@
 <template>
   <!-- 背景图片图库弹窗（参考 WPS/PowerPoint 背景填充库）：上传多张进列表、可多选
        （vue2 / vue3 双端共享，P1-3：普通 defineComponent + setup()） -->
-  <div v-if="visible" class="vpk-dialog-overlay" @mousedown.self="$emit('close')">
+  <!-- 上传中：上传 / 取消 / 确定按钮禁用，遮罩与 × 不可关闭，按钮内显示进度 -->
+  <div v-if="visible" class="vpk-dialog-overlay" @mousedown.self="handleClose">
     <div class="vpk-bg-dialog">
       <div class="vpk-bg-dialog-header">
-        <button type="button" class="vpk-btn" @click="triggerUpload">＋ 上传</button>
-        <span class="vpk-dialog-close" title="关闭" @click="$emit('close')">×</span>
+        <button type="button" class="vpk-btn" :disabled="uploading" @click="triggerUpload">
+          <i v-if="uploading" class="vpk-bg-spinner" />{{ uploading ? `上传中 ${uploadDone}/${uploadTotal}` : '＋ 上传' }}
+        </button>
+        <span class="vpk-dialog-close" title="关闭" @click="handleClose">×</span>
       </div>
       <div class="vpk-bg-gallery">
-        <div v-if="!bgImages.length" class="vpk-bg-empty">请上传图片</div>
+        <div v-if="!bgImages.length" class="vpk-bg-empty">{{ uploading ? '图片上传中…' : '请上传图片' }}</div>
         <div
           v-for="(img, i) in bgImages"
           :key="i"
@@ -22,8 +25,8 @@
       </div>
       <div class="vpk-bg-dialog-footer">
         <span class="vpk-bg-selected-tip">已选 {{ selectedBgs.length }} 张</span>
-        <button type="button" class="vpk-btn" @click="$emit('close')">取消</button>
-        <button type="button" class="vpk-btn primary" :disabled="!selectedBgs.length" @click="confirmSelection">确定</button>
+        <button type="button" class="vpk-btn" :disabled="uploading" @click="handleClose">取消</button>
+        <button type="button" class="vpk-btn primary" :disabled="!selectedBgs.length || uploading" @click="confirmSelection">确定</button>
       </div>
       <input ref="uploadInputRef" type="file" accept="image/*" multiple class="vpk-file-input" @change="onUpload" />
     </div>
@@ -51,6 +54,10 @@ export default defineComponent({
     const bgImages = ref<string[]>([]);
     const selectedBgs = ref<string[]>([]);
     const uploadInputRef = ref<HTMLInputElement | null>(null);
+    // 上传中状态：正在逐张上传 / 读取（用于禁用按钮、显示进度、阻止关闭）
+    const uploading = ref(false);
+    const uploadTotal = ref(0);
+    const uploadDone = ref(0);
 
     watch(
       () => props.visible,
@@ -68,23 +75,39 @@ export default defineComponent({
 
     // 上传本地图片（可多张）：追加进图库列表。
     // 提供了 uploadImage 时先走业务上传拿外链 URL（失败跳过该文件，错误提示由业务处理），
-    // 否则回退 base64 dataURL
+    // 否则回退 base64 dataURL。上传期间维护 uploading / 进度，结束后复位
     async function onUpload(e: Event) {
       const input = e.target as HTMLInputElement;
       const files = Array.from(input.files || []);
       input.value = '';
-      for (const file of files) {
-        try {
-          bgImages.value.push(props.uploadImage ? await props.uploadImage(file) : await readFileAsDataURL(file));
-        } catch {
-          // 单个文件读取/上传失败：跳过，不影响其余文件
+      if (!files.length || uploading.value) return;
+      uploading.value = true;
+      uploadTotal.value = files.length;
+      uploadDone.value = 0;
+      try {
+        for (const file of files) {
+          try {
+            bgImages.value.push(props.uploadImage ? await props.uploadImage(file) : await readFileAsDataURL(file));
+          } catch {
+            // 单个文件读取/上传失败：跳过，不影响其余文件
+          }
+          uploadDone.value += 1;
         }
+      } finally {
+        uploading.value = false;
       }
     }
 
     function triggerUpload() {
+      if (uploading.value) return;
       const input = uploadInputRef.value;
       if (input) input.click();
+    }
+
+    // 上传中不允许关闭（避免用户误以为上传被取消；结束后再关）
+    function handleClose() {
+      if (uploading.value) return;
+      emit('close');
     }
 
     // 确定：按选择顺序生成图片元素（等比缩放至整画布内并居中），
@@ -105,7 +128,19 @@ export default defineComponent({
       emit('close');
     }
 
-    return { bgImages, selectedBgs, uploadInputRef, toggleBgSelect, onUpload, triggerUpload, confirmSelection };
+    return {
+      bgImages,
+      selectedBgs,
+      uploadInputRef,
+      uploading,
+      uploadTotal,
+      uploadDone,
+      toggleBgSelect,
+      onUpload,
+      triggerUpload,
+      handleClose,
+      confirmSelection,
+    };
   },
 });
 </script>
@@ -148,6 +183,23 @@ export default defineComponent({
 }
 .vpk-dialog-close:hover {
   color: var(--vpk-primary, #409eff);
+}
+/* 上传按钮内的加载圈 */
+.vpk-bg-spinner {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 5px;
+  vertical-align: -2px;
+  border: 2px solid #dcdcdc;
+  border-top-color: var(--vpk-primary, #409eff);
+  border-radius: 50%;
+  animation: vpk-bg-spin 0.8s linear infinite;
+}
+@keyframes vpk-bg-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 /* 图库：上下滑动翻页，已选状态由数据驱动、滚动不丢失 */
 .vpk-bg-gallery {

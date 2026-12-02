@@ -16,7 +16,7 @@
               :colspan="cell.colspan || 1"
               :rowspan="cell.rowspan || 1"
               :class="{ editing: isEditingCell(r, c) }"
-              :style="cellStyle(r)"
+              :style="cellStyle(r, c)"
               @mousedown="onCellMouseDown(r, c, $event)"
               @dblclick="onCellDblClick(r, c)"
             >
@@ -25,6 +25,7 @@
               v-if="isEditingCell(r, c) && !biz"
               :element="cellTextElement(cell, r)"
               :scale="scale"
+              :owner-id="element.id"
               editing
               @update="writeCellText(r, c, $event.text)"
               @commit="onCellEditorCommit(r, c, $event)"
@@ -33,6 +34,7 @@
               v-else-if="isEditingCell(r, c) && biz"
               :element="cellBizTextElement(cell, r)"
               :scale="scale"
+              :owner-id="element.id"
               editing
               @update="writeCellText(r, c, $event.text)"
               @commit="onCellEditorCommit(r, c, $event)"
@@ -48,10 +50,11 @@
 </template>
 
 <script lang="ts">
-import { computed, defineComponent, nextTick, onBeforeUnmount, ref } from '@vpk/vue-api';
+import { computed, defineComponent, inject, nextTick, onBeforeUnmount, ref } from '@vpk/vue-api';
 import type { PropType } from '@vpk/vue-api';
-import { computeCoveredCells, sanitizeRichText } from '@tthappy/ppt-core';
-import type { PptBizTableElement, PptBizTextElement, PptTableCell, PptTableElement, PptTextElement } from '@tthappy/ppt-core';
+import { EDITOR_EMITTER, RICH_TEXT_STATE, computeCoveredCells, sanitizeRichText } from '@tthappy/ppt-core';
+import type { EditorEmitter, PptBizTableElement, PptBizTextElement, PptTableCell, PptTableElement, PptTextElement, RichTextState } from '@tthappy/ppt-core';
+import { sharedEmitter } from '../../emitter';
 import TextElement from './TextElement.vue';
 import BizTextElement from './BizTextElement.vue';
 
@@ -70,6 +73,8 @@ export default defineComponent({
   },
   emits: ['cell-update'],
   setup(props, { emit }) {
+    // 编辑器实例级事件转发器（编辑器 provide 注入），兜底 sharedEmitter 供独立使用
+    const emitter = inject<EditorEmitter>(EDITOR_EMITTER, sharedEmitter);
     const rootRef = ref<HTMLElement | null>(null);
     // 当前编辑中的单元格（null 为非编辑态）
     const editingCell = ref<{ r: number; c: number } | null>(null);
@@ -90,21 +95,28 @@ export default defineComponent({
       return coveredCells.value.has(r + ':' + c);
     }
 
+    // 整表字体 / 字重 / 颜色挂在根节点，单元格与静态内容继承
     const tableStyle = computed<Record<string, string>>(() => ({
       borderColor: props.element.outlineColor ?? '#dcdcdc',
       color: props.element.color ?? '#606266',
+      fontFamily: props.element.fontFamily || 'inherit',
+      fontWeight: props.element.bold ? 'bold' : 'normal',
     }));
 
     // 行最小高度（文档单位）：td 的 height 语义即 min-height，内容多时自动撑开
     const ROW_MIN_HEIGHT = 32;
 
-    function cellStyle(row: number): Record<string, string | undefined> {
+    // 整表对齐以内联样式写入 td（覆盖 scoped 样式的 text-align: left），单元格单独 align 优先；
+    // 背景：表头行有 headerFill 用 headerFill，否则（含表体）用整表 fill
+    function cellStyle(row: number, col: number): Record<string, string | undefined> {
       const el = props.element;
+      const cell = el.data[row] && el.data[row][col];
       const isHeader = row === 0 && el.headerFill;
       return {
         fontSize: (el.fontSize ?? 14) * props.scale + 'px',
         height: ROW_MIN_HEIGHT * props.scale + 'px',
-        background: isHeader ? el.headerFill : undefined,
+        textAlign: (cell && cell.align) ?? el.align ?? 'left',
+        background: isHeader ? el.headerFill : el.fill || undefined,
         color: isHeader ? el.headerColor ?? el.color ?? '#606266' : undefined,
       };
     }
@@ -113,10 +125,11 @@ export default defineComponent({
       return !!editingCell.value && editingCell.value.r === r && editingCell.value.c === c;
     }
 
-    // 编辑器伪元素：id 取 cell.id（防富文本命令误投递），样式取表格级属性（表头行用表头色）。
-    // 已知取舍：正因 target 为 cell.id ≠ 表格 id，工具栏富文本命令（字体/字号/颜色/加粗）
-    // 对单元格编辑不生效，单元格内仅 Mod+B/I/U 等编辑器快捷键可用；
-    // 打通需将「当前编辑单元格」提升为编辑器级状态（后续版本跟进）
+    // 编辑器伪元素：id 取 cell.id（富文本命令的 target），样式取表格级属性（表头行用表头色）。
+    // 字体 / 字重 / 对齐同样取表格级属性：TextElement 根节点会显式写这三项样式，
+    // 不传入则编辑态会退回 inherit / normal / left，与静态渲染不一致（对齐以单元格单独 align 优先）
+    // 编辑器以 ownerId = 表格 id 回显富文本状态，工具栏据此识别单元格编辑态，
+    // 并以 cell.id 为 target 投递字体 / 字号 / 颜色 / 加粗等命令到当前单元格
     function cellBase(cell: PptTableCell, row: number) {
       const el = props.element;
       const isHeader = row === 0 && el.headerFill;
@@ -129,7 +142,9 @@ export default defineComponent({
         text: cell.text,
         fontSize: el.fontSize ?? 14,
         color: isHeader ? el.headerColor ?? el.color ?? '#606266' : el.color ?? '#606266',
-        align: 'left' as const,
+        fontFamily: el.fontFamily,
+        bold: el.bold,
+        align: (cell.align ?? el.align ?? 'left') as PptTextElement['align'],
       };
     }
     function cellTextElement(cell: PptTableCell, row: number): PptTextElement {
@@ -201,17 +216,25 @@ export default defineComponent({
       const target = e.target as HTMLElement;
       const root = rootRef.value;
       if (root && root.contains(target)) return;
+      // 工具栏（含其 fixed 定位的色板 / 字体下拉等弹层，DOM 上仍在 .vpk-toolbar 内）：
+      // 按钮上的 @mousedown.prevent 只保持编辑区焦点，拦不住本捕获阶段监听；
+      // 若在此退出单元格，随后的 click 命令会落到表格级（target 由 cell.id 变为表格 id）
+      if (target.closest('.vpk-toolbar')) return;
       if (target.closest('.vpk-biz-var-picker')) return;
       exitCell();
     }
 
     function exitCell() {
+      if (!editingCell.value) return;
       editingCell.value = null;
       document.removeEventListener('mousedown', onDocMouseDown, true);
+      // 通知工具栏退出单元格编辑态（编辑器卸载后不再回显状态）
+      emitter.emit<RichTextState | null>(RICH_TEXT_STATE, null);
     }
 
     onBeforeUnmount(() => {
       document.removeEventListener('mousedown', onDocMouseDown, true);
+      if (editingCell.value) emitter.emit<RichTextState | null>(RICH_TEXT_STATE, null);
     });
 
     return {
