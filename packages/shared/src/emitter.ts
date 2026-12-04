@@ -29,3 +29,7 @@ export const INSERT_ITEMS_KEY = 'vpkInsertItems';
 
 /** 文本标记白名单 inject key：编辑器宿主 provide（业务经 text-marks 配置下发），门控按钮显隐与快捷键 */
 export const TEXT_MARKS_KEY = 'vpkTextMarks';
+
+/** 缺省字体族 inject key：编辑器宿主 provide（业务经 default-font-family 配置下发，如 'SimSun, serif'），
+ *  元素未显式设置 fontFamily 时的渲染与工具栏回显兜底；未配置时继承页面字体（CSS inherit） */
+export const DEFAULT_FONT_FAMILY_KEY = 'vpkDefaultFontFamily';

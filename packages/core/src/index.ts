@@ -64,7 +64,7 @@ export interface PptTextElement extends PptBaseElement {
   text: string;
   fontSize?: number;
   color?: string;
-  /** 字体族，如 "Microsoft YaHei"，缺省继承页面字体 */
+  /** 字体族，如 "Microsoft YaHei"；缺省继承编辑器缺省字体（defaultFontFamily 配置，未配置继承页面字体） */
   fontFamily?: string;
   /** 是否加粗 */
   bold?: boolean;
@@ -154,7 +154,7 @@ export interface PptTableElement extends PptBaseElement {
   headerColor?: string;
   fontSize?: number;
   color?: string;
-  /** 字体族（整表），缺省继承页面字体 */
+  /** 字体族（整表），缺省继承编辑器缺省字体（defaultFontFamily 配置，未配置继承页面字体） */
   fontFamily?: string;
   /** 整表加粗，缺省不加粗 */
   bold?: boolean;

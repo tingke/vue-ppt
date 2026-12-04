@@ -39,7 +39,7 @@ import {
   DEFAULT_LINE_HEIGHT,
 } from '@tthappy/ppt-core';
 import type { EditorEmitter, RichTextCommand, RichTextState, PptBizTextElement, PptBizVariableNode } from '@tthappy/ppt-core';
-import { BIZ_VARIABLES_KEY, sharedEmitter } from '../../emitter';
+import { BIZ_VARIABLES_KEY, DEFAULT_FONT_FAMILY_KEY, sharedEmitter } from '../../emitter';
 import RichEditor from './RichEditor.vue';
 import type { RichEditorApi } from './RichEditor.vue';
 import BizVarPicker from './BizVarPicker.vue';
@@ -64,6 +64,8 @@ export default defineComponent({
     const emitter = inject<EditorEmitter>(EDITOR_EMITTER, sharedEmitter);
     // 业务变量树（编辑器 provide）；脱离编辑器树单独使用时为空
     const variables = inject<PptBizVariableNode[]>(BIZ_VARIABLES_KEY, []);
+    // 缺省字体族（编辑器经 default-font-family 配置下发）：未配置为空串 → 容器写 inherit 继承页面字体
+    const defaultFontFamily = inject(DEFAULT_FONT_FAMILY_KEY, ref(''));
     const editorRef = ref<RichEditorApi | null>(null);
 
     // fx 弹层显隐与锚点（fx 按钮左下角视口坐标）：面板挂 body，宽度自收敛由 BizVarPicker 内部处理
@@ -76,7 +78,7 @@ export default defineComponent({
       return {
         fontSize: (el.fontSize ?? DEFAULT_FONT_SIZE) * props.scale + 'px',
         color: el.color ?? DEFAULT_TEXT_COLOR,
-        fontFamily: el.fontFamily || 'inherit',
+        fontFamily: el.fontFamily || defaultFontFamily.value || 'inherit',
         fontWeight: el.bold ? 'bold' : 'normal',
         // 行距缺省 1.4，与历史渲染保持一致
         lineHeight: String(el.lineHeight ?? DEFAULT_LINE_HEIGHT),

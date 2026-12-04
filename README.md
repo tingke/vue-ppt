@@ -108,6 +108,10 @@ Vue.use(PptKit);
 同时封禁对应快捷键（工具栏按钮、元素级 `Mod+B/I/U`、编辑态富文本快捷键）。例如业务后端不支持
 斜体 / 下划线 / 删除线时传 `['bold']`；未配置时全部启用。
 
+元素未显式设置 `fontFamily` 时的缺省字体由业务经 `default-font-family` 配置（CSS 字体族字符串，
+建议取 `FONT_FAMILIES` 预置 value 以便字体下拉回显，如宋体 `'SimSun, serif'`）：作用于画布渲染、
+缩略图与工具栏回显；未配置时继承页面字体（CSS inherit）。
+
 ## 文档模型
 
 ```ts

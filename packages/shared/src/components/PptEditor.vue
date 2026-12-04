@@ -106,7 +106,7 @@ import {
   resolveTextMarks,
 } from '@tthappy/ppt-core';
 import type { PptBizVariableNode, PptDocumentModel, PptElementModel, PptInsertItemId, PptMediaElement, PptSlideTypeOption, PptTextMarkId } from '@tthappy/ppt-core';
-import { BIZ_VARIABLES_KEY, INSERT_ITEMS_KEY, MEDIA_OPTIONS_KEY, SLIDE_TYPES_KEY, TEXT_MARKS_KEY } from '../emitter';
+import { BIZ_VARIABLES_KEY, DEFAULT_FONT_FAMILY_KEY, INSERT_ITEMS_KEY, MEDIA_OPTIONS_KEY, SLIDE_TYPES_KEY, TEXT_MARKS_KEY } from '../emitter';
 import { useSlides } from '../useSlides';
 import { useCanvasScale } from '../useCanvasScale';
 import type { MenuItem } from '../contextMenu';
@@ -138,6 +138,10 @@ export default defineComponent({
     insertItems: { type: Array as unknown as () => PptInsertItemId[], default: undefined },
     /** 文本标记白名单（业务提供，不进文档数据，runtime type 须为 Array）：门控标记按钮与快捷键，未传时全部启用 */
     textMarks: { type: Array as unknown as () => PptTextMarkId[], default: undefined },
+    /** 缺省字体族（编辑器级配置，业务提供，不进文档数据）：元素未显式设置 fontFamily 时的
+     *  渲染与工具栏回显兜底；传 CSS 字体族（建议取 FONT_FAMILIES 预置 value，如宋体
+     *  'SimSun, serif'，下拉可正常回显），未配置时继承页面字体（CSS inherit） */
+    defaultFontFamily: { type: String, default: undefined },
     /** 图片上传钩子（编辑器级配置，不进文档数据）：背景图库上传时把 File 换成业务上传接口
      *  返回的外链 URL；不传则回退 base64 dataURL（仅适合本地演示，保存体积大） */
     uploadImage: { type: Function as unknown as PropType<(file: File) => Promise<string>>, default: undefined },
@@ -207,6 +211,16 @@ export default defineComponent({
       },
     );
     provide(TEXT_MARKS_KEY, textMarksHolder.list);
+
+    // 缺省字体族下发：ref 持有并随 props 变化同步（字符串可作响应式根值，无需 holder 包装）
+    const defaultFontFamily = ref(props.defaultFontFamily || '');
+    watch(
+      () => props.defaultFontFamily,
+      (val) => {
+        defaultFontFamily.value = val || '';
+      },
+    );
+    provide(DEFAULT_FONT_FAMILY_KEY, defaultFontFamily);
 
     const initialDoc = props.document as PptDocumentModel | undefined;
     // 缺省页面类型随 slideTypes 配置下发（default 项优先，否则第一项）

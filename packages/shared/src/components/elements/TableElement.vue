@@ -77,7 +77,7 @@ import {
   sanitizeRichText,
 } from '@tthappy/ppt-core';
 import type { EditorEmitter, PptBizTableElement, PptBizTextElement, PptTableCell, PptTableElement, PptTextElement, RichTextState } from '@tthappy/ppt-core';
-import { sharedEmitter } from '../../emitter';
+import { DEFAULT_FONT_FAMILY_KEY, sharedEmitter } from '../../emitter';
 import type { MenuItem } from '../../contextMenu';
 import ContextMenu from '../ContextMenu.vue';
 import TextElement from './TextElement.vue';
@@ -100,6 +100,8 @@ export default defineComponent({
   setup(props, { emit }) {
     // 编辑器实例级事件转发器（编辑器 provide 注入），兜底 sharedEmitter 供独立使用
     const emitter = inject<EditorEmitter>(EDITOR_EMITTER, sharedEmitter);
+    // 缺省字体族（编辑器经 default-font-family 配置下发）：未配置为空串 → 整表样式写 inherit 继承页面字体
+    const defaultFontFamily = inject(DEFAULT_FONT_FAMILY_KEY, ref(''));
     const rootRef = ref<HTMLElement | null>(null);
     // 当前编辑中的单元格（null 为非编辑态）
     const editingCell = ref<{ r: number; c: number } | null>(null);
@@ -124,7 +126,7 @@ export default defineComponent({
     const tableStyle = computed<Record<string, string>>(() => ({
       borderColor: props.element.outlineColor ?? '#dcdcdc',
       color: props.element.color ?? '#606266',
-      fontFamily: props.element.fontFamily || 'inherit',
+      fontFamily: props.element.fontFamily || defaultFontFamily.value || 'inherit',
       fontWeight: props.element.bold ? 'bold' : 'normal',
     }));
 
@@ -151,8 +153,8 @@ export default defineComponent({
     }
 
     // 编辑器伪元素：id 取 cell.id（富文本命令的 target），样式取表格级属性（表头行用表头色）。
-    // 字体 / 字重 / 对齐同样取表格级属性：TextElement 根节点会显式写这三项样式，
-    // 不传入则编辑态会退回 inherit / normal / left，与静态渲染不一致（对齐以单元格单独 align 优先）
+    // 字体 / 字重 / 对齐同样取表格级属性：TextElement 根节点会显式写这三项样式
+    //（字体未配置时经缺省字体族 / inherit 兜底，与静态渲染一致），
     // 编辑器以 ownerId = 表格 id 回显富文本状态，工具栏据此识别单元格编辑态，
     // 并以 cell.id 为 target 投递字体 / 字号 / 颜色 / 加粗等命令到当前单元格
     function cellBase(cell: PptTableCell, row: number) {

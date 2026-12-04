@@ -302,7 +302,7 @@ import {
   stripRichTextStyle,
 } from '@tthappy/ppt-core';
 import type { EditorEmitter, PptDocumentModel, PptElementModel, PptImageElement, PptInsertItemId, PptTableCell, PptSlideTypeOption, PptTableElement, PptTextAlign, PptTextElement, PptTextMarkId, RichTextState } from '@tthappy/ppt-core';
-import { INSERT_ITEMS_KEY, sharedEmitter, SLIDE_TYPES_KEY, TEXT_MARKS_KEY } from '../emitter';
+import { DEFAULT_FONT_FAMILY_KEY, INSERT_ITEMS_KEY, sharedEmitter, SLIDE_TYPES_KEY, TEXT_MARKS_KEY } from '../emitter';
 import { useToolbarPopups } from '../useToolbarPopups';
 import { useSlides } from '../useSlides';
 import ColorPopup from './toolbar/ColorPopup.vue';
@@ -409,7 +409,8 @@ export default defineComponent({
       const isEditing = isEditingText.value;
       const fontSize = isEditing ? rt && rt.fontSize : (text && text.fontSize) || (table && table.fontSize);
       return {
-        fontName: (isEditing ? rt && rt.fontName : (text && text.fontFamily) || (table && table.fontFamily)) ?? '',
+        // 字体：未设置（含光标处无字体 mark）时回显缺省字体族，与画布渲染兜底一致；未配置缺省字体时不回显
+        fontName: (isEditing ? rt && rt.fontName : (text && text.fontFamily) || (table && table.fontFamily)) || defaultFontFamily.value,
         fontSize: fontSize ? String(fontSize) : '',
         foreColor: (isEditing ? rt && rt.foreColor : (text && text.color) || (table && table.color)) ?? '',
         bold: isEditing ? !!(rt && rt.bold) : !!(text && text.bold) || !!(table && table.bold),
@@ -484,6 +485,8 @@ export default defineComponent({
     // 文本标记白名单：编辑器按 text-marks 配置 provide，按标记 id 门控按钮显隐
     const textMarks = inject<PptTextMarkId[]>(TEXT_MARKS_KEY, [...TEXT_MARK_IDS]);
     const showMark = (id: PptTextMarkId) => textMarks.indexOf(id) > -1;
+    // 缺省字体族（编辑器经 default-font-family 配置下发）：未配置为空串 → 字体下拉不回显
+    const defaultFontFamily = inject(DEFAULT_FONT_FAMILY_KEY, ref(''));
     const icons = TOOLBAR_ICONS;
     const alignIcons = ALIGN_ICONS;
     const orderIcons = ORDER_ICONS;

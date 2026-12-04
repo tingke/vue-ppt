@@ -30,7 +30,7 @@ import {
   DEFAULT_LINE_HEIGHT,
 } from '@tthappy/ppt-core';
 import type { EditorEmitter, RichTextCommand, RichTextState, PptTextElement } from '@tthappy/ppt-core';
-import { sharedEmitter } from '../../emitter';
+import { DEFAULT_FONT_FAMILY_KEY, sharedEmitter } from '../../emitter';
 import RichEditor from './RichEditor.vue';
 import type { RichEditorApi } from './RichEditor.vue';
 
@@ -53,6 +53,8 @@ export default defineComponent({
   setup(props, { emit }) {
     // 编辑器实例级事件转发器（编辑器 provide 注入），兜底 sharedEmitter 供独立使用
     const emitter = inject<EditorEmitter>(EDITOR_EMITTER, sharedEmitter);
+    // 缺省字体族（编辑器经 default-font-family 配置下发）：未配置为空串 → 容器写 inherit 继承页面字体
+    const defaultFontFamily = inject(DEFAULT_FONT_FAMILY_KEY, ref(''));
     const editorRef = ref<RichEditorApi | null>(null);
 
     // 容器默认样式层：PM 内容继承，元素属性修改实时生效
@@ -62,7 +64,7 @@ export default defineComponent({
       return {
         fontSize: (el.fontSize ?? DEFAULT_FONT_SIZE) * props.scale + 'px',
         color: el.color ?? DEFAULT_TEXT_COLOR,
-        fontFamily: el.fontFamily || 'inherit',
+        fontFamily: el.fontFamily || defaultFontFamily.value || 'inherit',
         fontWeight: el.bold ? 'bold' : 'normal',
         // 行距缺省 1.4，与历史渲染保持一致
         lineHeight: String(el.lineHeight ?? DEFAULT_LINE_HEIGHT),
@@ -126,7 +128,3 @@ export default defineComponent({
   },
 });
 </script>
-
-<style scoped>
-/* 段落 margin 由全局 .ProseMirror / .ProseMirror-static 规则接管（含段间距 --paragraphSpace） */
-</style>
