@@ -1,7 +1,9 @@
 {
   "name": "@tthappy/ppt-vue2",
-  "version": "0.3.3",
-  "publishConfig": { "access": "public" },
+  "version": "0.3.4",
+  "publishConfig": {
+    "access": "public"
+  },
   "license": "MIT",
   "browserslist": [
     "chrome >= 61",
