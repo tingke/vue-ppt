@@ -1,6 +1,6 @@
 {
   "name": "@tthappy/ppt-vue3",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "publishConfig": {
     "access": "public"
   },

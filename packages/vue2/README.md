@@ -69,6 +69,7 @@ export default {
 | `media-options` | 级联选项树 | 媒体组件的照片级联选项 |
 | `insert-items` | 插入条目白名单 | 可选。插入 Tab 显示的条目 id 数组（`slide` / `background` / `bizText` / `media` / `bizTable` / `text` / `image` / `table`）；未传或空数组时按缺省推导：基础条目恒显示，业务条目仅在对应 `biz-variables` / `media-options` 配置存在时显示 |
 | `default-font-family` | `string` | 可选。元素未设置字体时的缺省 CSS 字体族（画布渲染 / 缩略图 / 工具栏回显），建议取 `FONT_FAMILIES` 预置 value（如宋体 `'SimSun, serif'`）；未配置时继承页面字体（inherit） |
+| `length-unit` | `'px' \| 'pt'` | 可选。长度单位模式，默认 `'px'`：距离 / 宽高按文档单位 px 显示输入（与历史版本一致）；`'pt'` 为 PPT 口径：距离 / 宽高按厘米显示输入（画布 72dpi，1 单位 = 1 磅 = 2.54/72 cm，与 PPT 面板厘米读数一致）。字号恒为磅数字，与 PPT 字号下拉预设一致，列表外字号可直接输入 |
 
 ## 已知问题
 

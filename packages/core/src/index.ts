@@ -4,7 +4,7 @@
  * 内容：
  * - 文档模型：PptDocumentModel / PptSlideModel / PptElementModel 及各元素类型定义
  * - 富文本：ProseMirror 编辑内核（richeditor/）、白名单过滤与业务字段 tag 工具
- * - 画布算法：拖拽吸附 / 手柄缩放几何计算（geometry）、标尺刻度换算（ruler）
+ * - 画布算法：拖拽吸附 / 手柄缩放几何计算（geometry）、标尺刻度换算（ruler）、量纲换算（units）
  * - 编辑器基建：元素工厂（factory）、事件转发器（emitter）、快捷键（hotkeys）、
  *   工具栏预设（presets）、图标（icons）
  *
@@ -338,6 +338,7 @@ export * from './geometry';
 export * from './history';
 export * from './hotkeys';
 export * from './ruler';
+export * from './units';
 export * from './table';
 export * from './richeditor';
 export * from './icons';

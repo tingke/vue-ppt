@@ -14,6 +14,8 @@ export const TOOLBAR_POPUP_WIDTH = {
   color: 196,
   /** 表格 / 富表格行列选择器 */
   table: 224,
+  /** 字号预设列表 */
+  size: 72,
 } as const;
 
 export type ColorAnchor = 'fill' | 'fontColor';
@@ -36,8 +38,12 @@ export function useToolbarPopups(getRoot: () => HTMLElement | null) {
   const slideTypeMenuVisible = ref(false);
   const slideTypePopupStyle = ref<PopupStyle>({});
 
+  // 字号预设列表下拉（字号组合框的候选列表，输入任意值不走此弹层）
+  const sizeListVisible = ref(false);
+  const sizePopupStyle = ref<PopupStyle>({});
+
   const anyPopupOpen = computed(
-    () => !!colorAnchor.value || tablePickerVisible.value || bizTablePickerVisible.value || slideTypeMenuVisible.value
+    () => !!colorAnchor.value || tablePickerVisible.value || bizTablePickerVisible.value || slideTypeMenuVisible.value || sizeListVisible.value
   );
 
   // 依据触发按钮位置计算弹层坐标（fixed 定位），超出视口右缘时向左收敛
@@ -81,12 +87,22 @@ export function useToolbarPopups(getRoot: () => HTMLElement | null) {
     slideTypeMenuVisible.value = false;
   }
 
+  // 字号预设列表：点击字号框下拉箭头展开（列表项点击在 Toolbar 内经 applyFontSize 生效并收起）
+  function toggleSizeList(e: Event) {
+    sizeListVisible.value = !sizeListVisible.value;
+    if (sizeListVisible.value) sizePopupStyle.value = anchorPopupStyle(e, TOOLBAR_POPUP_WIDTH.size);
+  }
+  function closeSizeList() {
+    sizeListVisible.value = false;
+  }
+
   // 工具栏横向滚动时收起弹层，避免弹层与触发按钮错位
   function closePopups() {
     colorAnchor.value = null;
     closeTablePicker();
     closeBizTablePicker();
     closeSlideTypeMenu();
+    closeSizeList();
   }
 
   // 点击「打开中的弹层及其触发按钮」之外时收起：
@@ -94,7 +110,7 @@ export function useToolbarPopups(getRoot: () => HTMLElement | null) {
   function onOutsideClick(e: MouseEvent) {
     const target = e.target as Node;
     // 打开中的弹层与其触发按钮视为「内部」：点击它们由各自的 toggle/选择逻辑处理
-    // （表格与富表格共用 .vpk-table-picker 弹层，同一时刻只开一个）
+    // （表格与富表格共用 .vpk-table-picker 弹层，同一时刻只开一个；字号列表锚在 .vpk-size-combo 内）
     const root = getRoot();
     if (!root) return;
     const popup = tablePickerVisible.value || bizTablePickerVisible.value
@@ -103,15 +119,18 @@ export function useToolbarPopups(getRoot: () => HTMLElement | null) {
         ? root.querySelector('.vpk-color-popup')
         : slideTypeMenuVisible.value
           ? root.querySelector('.vpk-slide-type-menu')
-          : null;
+          : sizeListVisible.value
+            ? root.querySelector('.vpk-size-list')
+            : null;
     if (popup) {
-      const anchor = popup.closest('.vpk-tool-anchor');
+      const anchor = popup.closest('.vpk-tool-anchor, .vpk-size-combo');
       if (anchor && anchor.contains(target)) return;
     }
     if (colorAnchor.value) colorAnchor.value = null;
     if (tablePickerVisible.value) closeTablePicker();
     if (bizTablePickerVisible.value) closeBizTablePicker();
     if (slideTypeMenuVisible.value) closeSlideTypeMenu();
+    if (sizeListVisible.value) closeSizeList();
   }
 
   return {
@@ -123,6 +142,8 @@ export function useToolbarPopups(getRoot: () => HTMLElement | null) {
     bizTablePopupStyle,
     slideTypeMenuVisible,
     slideTypePopupStyle,
+    sizeListVisible,
+    sizePopupStyle,
     anyPopupOpen,
     toggleColorPicker,
     toggleTablePicker,
@@ -131,6 +152,8 @@ export function useToolbarPopups(getRoot: () => HTMLElement | null) {
     closeBizTablePicker,
     toggleSlideTypeMenu,
     closeSlideTypeMenu,
+    toggleSizeList,
+    closeSizeList,
     closePopups,
     onOutsideClick,
   };

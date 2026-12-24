@@ -5,9 +5,19 @@
         <h1>Vue PPT Kit</h1>
         <p>Vue 2.6 + Element UI Playground — 顶部工具栏 + 左侧缩略图（含 3 种页面类型 / 业务文本）</p>
       </div>
-      <a class="demo-switch" :href="vue3DemoUrl">Vue 3 示例 →</a>
+      <div class="demo-configs">
+        <!-- 编辑器级配置演示：长度单位模式（px 缺省按文档单位；pt 为 PPT 口径，距离按厘米显示） -->
+        <label class="demo-config">
+          长度单位
+          <select v-model="lengthUnit">
+            <option value="px">px（默认）</option>
+            <option value="pt">pt（PPT 口径）</option>
+          </select>
+        </label>
+        <a class="demo-switch" :href="vue3DemoUrl">Vue 3 示例 →</a>
+      </div>
     </div>
-    <PptStage class="stage" :document="doc" :biz-variables="bizVariables" :media-options="mediaOptions" :slide-types="slideTypes" />
+    <PptStage class="stage" :document="doc" :biz-variables="bizVariables" :media-options="mediaOptions" :slide-types="slideTypes" :length-unit="lengthUnit" />
   </div>
 </template>
 <script>
@@ -46,6 +56,8 @@ export default {
   name: 'App',
   data() {
     return {
+      // 长度单位模式（编辑器 length-unit 配置演示）：px 缺省按文档单位；pt 为 PPT 口径（字号磅、距离厘米）
+      lengthUnit: 'px',
       // 双示例互跳：Pages 上 Vue 2 在 vue2/ 子路径、Vue 3 在根路径；本地开发指向 Vue 3 的 dev server
       vue3DemoUrl:
         process.env.NODE_ENV === 'development'
@@ -203,5 +215,8 @@ body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sa
 .topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .demo-switch { flex-shrink: 0; margin-top: 8px; color: #409eff; text-decoration: none; }
 .demo-switch:hover { text-decoration: underline; }
+.demo-configs { display: flex; align-items: center; gap: 16px; flex-shrink: 0; }
+.demo-config { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; color: #606266; }
+.demo-config select { height: 26px; border: 1px solid #dcdcdc; border-radius: 4px; color: #606266; }
 .stage { margin-top: 24px; }
 </style>

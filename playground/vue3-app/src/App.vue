@@ -5,16 +5,30 @@
         <h1>Vue PPT Kit</h1>
         <p>Vue 3 + Element Plus Playground — 顶部工具栏 + 左侧缩略图（含 3 种页面类型 / 业务文本）</p>
       </div>
-      <a class="demo-switch" :href="vue2DemoUrl">Vue 2 示例 →</a>
+      <div class="demo-configs">
+        <!-- 编辑器级配置演示：长度单位模式（px 缺省按文档单位；pt 为 PPT 口径，距离按厘米显示） -->
+        <label class="demo-config">
+          长度单位
+          <select v-model="lengthUnit">
+            <option value="px">px（默认）</option>
+            <option value="pt">pt（PPT 口径）</option>
+          </select>
+        </label>
+        <a class="demo-switch" :href="vue2DemoUrl">Vue 2 示例 →</a>
+      </div>
     </div>
-    <PptEditor class="stage" :document="doc" :biz-variables="bizVariables" :media-options="mediaOptions" :slide-types="slideTypes" />
+    <PptEditor class="stage" :document="doc" :biz-variables="bizVariables" :media-options="mediaOptions" :slide-types="slideTypes" :length-unit="lengthUnit" />
   </main>
 </template>
 <script setup lang="ts">
+import { ref } from 'vue';
 import type { PptBizVariableNode, PptDocumentModel, PptSlideTypeOption } from '@tthappy/ppt-core';
 
 // 双示例互跳：Pages 上 Vue 3 在根路径、Vue 2 在 vue2/ 子路径；本地开发指向 Vue 2 的 dev server
 const vue2DemoUrl = import.meta.env.DEV ? 'http://localhost:8080/' : `${import.meta.env.BASE_URL}vue2/`;
+
+// 长度单位模式（编辑器 length-unit 配置演示）：px 缺省按文档单位；pt 为 PPT 口径（字号磅、距离厘米）
+const lengthUnit = ref<'px' | 'pt'>('px');
 
 // 页面类型候选项（业务提供）：新建幻灯片下拉 / 缩略图角标与右键切换共用；
 // default 项为缺省类型（缺省类型页面不写 slideType 字段）
@@ -196,5 +210,8 @@ body { margin: 0; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe 
 .topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .demo-switch { flex-shrink: 0; margin-top: 8px; color: #409eff; text-decoration: none; }
 .demo-switch:hover { text-decoration: underline; }
+.demo-configs { display: flex; align-items: center; gap: 16px; flex-shrink: 0; }
+.demo-config { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; color: #606266; }
+.demo-config select { height: 26px; border: 1px solid #dcdcdc; border-radius: 4px; color: #606266; }
 .stage { margin-top: 24px; }
 </style>

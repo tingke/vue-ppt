@@ -81,11 +81,17 @@
               />
             </div>
 
-            <select class="vpk-select size-select" title="字号" :disabled="!caps.size" :value="displayState.fontSize"
-              @change="onFontSizeChange($event)">
-              <option value="">字号</option>
-              <option v-for="s in fontSizes" :key="s" :value="s">{{ s }}</option>
-            </select>
+            <!-- 字号：可输入组合框（预设列表与 PPT 字号下拉一致，输入任意磅值回车生效） -->
+            <div class="vpk-size-combo">
+              <input type="text" class="vpk-size-input" inputmode="numeric" title="字号" :disabled="!caps.size"
+                :value="displayState.fontSize" placeholder="字号" @change="onFontSizeChange($event)">
+              <button type="button" class="vpk-size-arrow" title="字号列表" :disabled="!caps.size" @mousedown.prevent
+                @click="toggleSizeList($event)"><i /></button>
+              <ul v-if="sizeListVisible" class="vpk-size-list" :style="sizePopupStyle">
+                <li v-for="s in fontSizes" :key="s" :class="{ active: String(s) === displayState.fontSize }"
+                  @mousedown.prevent @click="applyFontSize(String(s))">{{ s }}</li>
+              </ul>
+            </div>
 
             <div class="vpk-tool-anchor">
               <button type="button" class="vpk-color-btn" title="字体颜色" :disabled="!caps.color"
@@ -138,18 +144,31 @@
 
         <span class="vpk-group-divider" />
 
-        <!-- 位置：距左侧 / 距顶部 / 宽度 / 高度 -->
+        <!-- 位置：距左侧 / 距顶部 / 宽度 / 高度（单位随编辑器 length-unit 配置：缺省 px 即文档单位；
+             pt 为 PPT 口径按厘米换算），单位文案置于输入框内，写入统一折回文档单位取整 -->
         <div class="vpk-tool-group">
           <div class="vpk-group-items" :class="{ disabled: !selectedEl }">
             <div class="vpk-pos-grid">
-              <label><span class="vpk-pos-label">距左侧</span><input type="number" :disabled="!selectedEl"
-                  :value="selectedEl ? selectedEl.x : ''" @change="updatePosition('x', $event)"></label>
-              <label><span class="vpk-pos-label">距顶部</span><input type="number" :disabled="!selectedEl"
-                  :value="selectedEl ? selectedEl.y : ''" @change="updatePosition('y', $event)"></label>
-              <label><span class="vpk-pos-label">宽度</span><input type="number" min="20" :disabled="!selectedEl"
-                  :value="selectedEl ? selectedEl.width : ''" @change="updatePosition('width', $event)"></label>
-              <label><span class="vpk-pos-label">高度</span><input type="number" min="20" :disabled="!selectedEl"
-                  :value="selectedEl ? selectedEl.height : ''" @change="updatePosition('height', $event)"></label>
+              <label><span class="vpk-pos-label">距左侧</span>
+                <span class="vpk-pos-field"><input type="text" inputmode="decimal" :disabled="!selectedEl"
+                    :value="selectedEl ? displayLength(selectedEl.x) : ''" @change="updatePosition('x', $event)"><i
+                    class="vpk-pos-unit">{{ posUnitLabel }}</i></span>
+              </label>
+              <label><span class="vpk-pos-label">距顶部</span>
+                <span class="vpk-pos-field"><input type="text" inputmode="decimal" :disabled="!selectedEl"
+                    :value="selectedEl ? displayLength(selectedEl.y) : ''" @change="updatePosition('y', $event)"><i
+                    class="vpk-pos-unit">{{ posUnitLabel }}</i></span>
+              </label>
+              <label><span class="vpk-pos-label">宽度</span>
+                <span class="vpk-pos-field"><input type="text" inputmode="decimal" :disabled="!selectedEl"
+                    :value="selectedEl ? displayLength(selectedEl.width) : ''"
+                    @change="updatePosition('width', $event)"><i class="vpk-pos-unit">{{ posUnitLabel }}</i></span>
+              </label>
+              <label><span class="vpk-pos-label">高度</span>
+                <span class="vpk-pos-field"><input type="text" inputmode="decimal" :disabled="!selectedEl"
+                    :value="selectedEl ? displayLength(selectedEl.height) : ''"
+                    @change="updatePosition('height', $event)"><i class="vpk-pos-unit">{{ posUnitLabel }}</i></span>
+              </label>
             </div>
           </div>
         </div>
@@ -281,6 +300,7 @@ import type { PropType } from '@vpk/vue-api';
 import {
   ALIGN_ICONS,
   ALIGN_OPTIONS,
+  cmToUnit,
   EDITOR_EMITTER,
   FONT_FAMILIES,
   FONT_SIZES,
@@ -294,6 +314,7 @@ import {
   TEXT_MARK_IDS,
   TOOLBAR_ICONS,
   DEFAULT_TEXT_COLOR,
+  unitToCm,
   createBizTextElement,
   createImageElement,
   createMediaElement,
@@ -302,7 +323,8 @@ import {
   stripRichTextStyle,
 } from '@tthappy/ppt-core';
 import type { EditorEmitter, PptDocumentModel, PptElementModel, PptImageElement, PptInsertItemId, PptTableCell, PptSlideTypeOption, PptTableElement, PptTextAlign, PptTextElement, PptTextMarkId, RichTextState } from '@tthappy/ppt-core';
-import { DEFAULT_FONT_FAMILY_KEY, INSERT_ITEMS_KEY, sharedEmitter, SLIDE_TYPES_KEY, TEXT_MARKS_KEY } from '../emitter';
+import { DEFAULT_FONT_FAMILY_KEY, INSERT_ITEMS_KEY, LENGTH_UNIT_KEY, sharedEmitter, SLIDE_TYPES_KEY, TEXT_MARKS_KEY } from '../emitter';
+import type { PptLengthUnit } from '../emitter';
 import { useToolbarPopups } from '../useToolbarPopups';
 import { useSlides } from '../useSlides';
 import ColorPopup from './toolbar/ColorPopup.vue';
@@ -454,6 +476,8 @@ export default defineComponent({
       bizTablePopupStyle,
       slideTypeMenuVisible,
       slideTypePopupStyle,
+      sizeListVisible,
+      sizePopupStyle,
       toggleColorPicker,
       toggleTablePicker,
       closeTablePicker,
@@ -461,6 +485,8 @@ export default defineComponent({
       closeBizTablePicker,
       toggleSlideTypeMenu,
       closeSlideTypeMenu,
+      toggleSizeList,
+      closeSizeList,
       closePopups,
       onOutsideClick,
     } = popups;
@@ -487,6 +513,8 @@ export default defineComponent({
     const showMark = (id: PptTextMarkId) => textMarks.indexOf(id) > -1;
     // 缺省字体族（编辑器经 default-font-family 配置下发）：未配置为空串 → 字体下拉不回显
     const defaultFontFamily = inject(DEFAULT_FONT_FAMILY_KEY, ref(''));
+    // 长度单位模式（编辑器经 length-unit 配置下发）：缺省 px 即文档单位；pt 为 PPT 口径（字号磅、距离厘米）
+    const lengthUnit = inject(LENGTH_UNIT_KEY, ref<PptLengthUnit>('px'));
     const icons = TOOLBAR_ICONS;
     const alignIcons = ALIGN_ICONS;
     const orderIcons = ORDER_ICONS;
@@ -575,21 +603,36 @@ export default defineComponent({
     }
 
     // 字号：编辑态选区级字号 mark，非编辑态元素级字号（同样先清内联 font-size）；
-    // 表格非编辑态为表格级字号（表头 / 单元格同字号）
+    // 表格非编辑态为表格级字号（表头 / 单元格同字号）。
+    // 组合框支持输入任意磅值（容错剥掉 px / pt 等单位后缀），预设列表项经 applyFontSize 同一入口生效
     function onFontSizeChange(e: Event) {
-      const value = (e.target as HTMLSelectElement).value;
+      const input = e.target as HTMLInputElement;
+      const raw = String(input.value || '').trim();
+      const num = raw === '' ? NaN : Number(raw.replace(/[^\d.]/g, ''));
+      // 非正数 / 无法解析的输入忽略并回写最近合法值（状态未变时 :value 不会重渲染，需手动还原输入框）；
+      // 清空输入视为清除字号
+      if (raw !== '' && (!Number.isFinite(num) || num <= 0)) {
+        input.value = displayState.value.fontSize;
+        return;
+      }
+      applyFontSize(raw);
+    }
+    function applyFontSize(raw: string) {
+      const num = raw === '' ? NaN : Number(raw.replace(/[^\d.]/g, ''));
+      const size = raw !== '' && Number.isFinite(num) && num > 0 ? num : undefined;
+      closeSizeList();
       if (isEditingText.value) {
-        execRichText('fontSize', value || undefined);
+        execRichText('fontSize', size === undefined ? undefined : String(size));
         return;
       }
       const table = tableEl.value;
       if (table) {
-        if (state.value) state.value.updateElement(table.id, { fontSize: Number(value) || undefined });
+        if (state.value) state.value.updateElement(table.id, { fontSize: size });
         return;
       }
       const el = textEl.value;
       if (!el) return;
-      updateText({ text: stripRichTextStyle(el.text, ['font-size']), fontSize: Number(value) || undefined });
+      updateText({ text: stripRichTextStyle(el.text, ['font-size']), fontSize: size });
     }
 
     // 行距（非编辑态元素级属性；编辑态不支持选区级行距）
@@ -663,12 +706,26 @@ export default defineComponent({
 
     // ==================== 位置 ====================
 
-    // 位置输入 change 时写回（宽高最小 20，与画布 MIN_SIZE 一致）
+    // 长度显示与输入口径（lengthUnit）：pt 模式按厘米换算（与 PPT 面板一致），px 模式即文档单位；
+    // 单位文案置于输入框内（posUnitLabel）
+    const posUnitLabel = computed(() => (lengthUnit.value === 'pt' ? '厘米' : 'px'));
+    const displayLength = (v: number) => (lengthUnit.value === 'pt' ? unitToCm(v) : v);
+
+    // 位置输入 change 时折回文档单位写回（pt 模式输入为厘米，保留 0.01 单位精度往返不漂移；
+    // px 模式取整；容错剥掉单位后缀，清洗后无数字视为非法）
     function updatePosition(key: 'x' | 'y' | 'width' | 'height', e: Event) {
       const el = selectedEl.value;
+      const input = e.target as HTMLInputElement;
       if (!el || !state.value) return;
-      const v = Math.round(Number((e.target as HTMLInputElement).value));
-      if (!Number.isFinite(v)) return;
+      // 清洗后无数字字符视为非法（NaN），避免 Number('') = 0 被当成 0 写入
+      const cleaned = String(input.value).replace(/[^\d.-]/g, '');
+      const num = cleaned === '' ? NaN : Number(cleaned);
+      const v = lengthUnit.value === 'pt' ? cmToUnit(num) : Math.round(num);
+      // 非法输入忽略并回写当前显示值（状态未变时 :value 不会重渲染，需手动还原输入框）
+      if (!Number.isFinite(v)) {
+        input.value = String(displayLength(el[key]));
+        return;
+      }
       // 宽高下限与画布 MIN_SIZE 一致；x/y 不设边界（与拖拽 / 缩放行为一致，PPT 允许元素部分出画布）
       const value = key === 'width' || key === 'height' ? Math.max(MIN_SIZE, v) : v;
       state.value.updateElement(el.id, { [key]: value } as Partial<PptElementModel>);
@@ -798,6 +855,12 @@ export default defineComponent({
       onBoldClick,
       onAlignChange,
       applyColor,
+      applyFontSize,
+      posUnitLabel,
+      displayLength,
+      sizeListVisible,
+      sizePopupStyle,
+      toggleSizeList,
       updatePosition,
       emitInsert,
       insertTextElement,
@@ -1092,8 +1155,96 @@ export default defineComponent({
   width: 88px;
 }
 
-.size-select {
+/* 字号组合框：可输入 + 下拉箭头（预设列表与 PPT 字号下拉一致） */
+.vpk-size-combo {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.vpk-size-input {
   width: 56px;
+  height: 26px;
+  padding: 0 18px 0 4px;
+  border: 1px solid #dcdcdc;
+  border-radius: 4px;
+  font-size: 12px;
+  color: #606266;
+  box-sizing: border-box;
+}
+
+.vpk-size-input:focus {
+  outline: none;
+  border-color: var(--vpk-primary, #409eff);
+}
+
+.vpk-size-input:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.vpk-size-input::placeholder {
+  color: #c0c4cc;
+}
+
+.vpk-size-arrow {
+  position: absolute;
+  right: 1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.vpk-size-arrow:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.vpk-size-arrow i {
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid #909399;
+}
+
+/* 字号列表弹层：fixed 定位（与颜色 / 表格弹层同策略，避免被工具栏横向滚动容器裁剪） */
+.vpk-size-list {
+  position: fixed;
+  z-index: 40;
+  width: 72px;
+  max-height: 220px;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid var(--vpk-border, #ebeef5);
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  box-sizing: border-box;
+  font-size: 12px;
+}
+
+.vpk-size-list li {
+  padding: 4px 10px;
+  color: #606266;
+  cursor: pointer;
+}
+
+.vpk-size-list li:hover {
+  background: #f5f7fa;
+}
+
+.vpk-size-list li.active {
+  background: var(--vpk-primary, #409eff);
+  color: #fff;
 }
 
 .lineheight-select {
@@ -1167,10 +1318,17 @@ export default defineComponent({
   text-align-last: justify;
 }
 
+/* 位置输入：单位文案置于输入框内（px / 厘米，随编辑器 length-unit 配置） */
+.vpk-pos-field {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
 .vpk-pos-grid input {
-  width: 54px;
+  width: 64px;
   height: 22px;
-  padding: 0 4px;
+  padding: 0 32px 0 4px;
   border: 1px solid #dcdcdc;
   border-radius: 4px;
   font-size: 12px;
@@ -1186,5 +1344,15 @@ export default defineComponent({
 .vpk-pos-grid input:disabled {
   opacity: 0.35;
   cursor: not-allowed;
+}
+
+.vpk-pos-unit {
+  position: absolute;
+  right: 5px;
+  font-size: 10px;
+  font-style: normal;
+  line-height: 1;
+  color: #909399;
+  pointer-events: none;
 }
 </style>

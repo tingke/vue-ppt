@@ -33,3 +33,12 @@ export const TEXT_MARKS_KEY = 'vpkTextMarks';
 /** 缺省字体族 inject key：编辑器宿主 provide（业务经 default-font-family 配置下发，如 'SimSun, serif'），
  *  元素未显式设置 fontFamily 时的渲染与工具栏回显兜底；未配置时继承页面字体（CSS inherit） */
 export const DEFAULT_FONT_FAMILY_KEY = 'vpkDefaultFontFamily';
+
+/** 长度单位模式 inject key：编辑器宿主 provide（业务经 length-unit 配置下发），
+ *  工具栏据此决定距离 / 宽高的显示与输入口径 */
+export const LENGTH_UNIT_KEY = 'vpkLengthUnit';
+
+/** 长度单位模式（字号恒为磅数字，与 PPT 字号下拉一致）：
+ *  px（缺省）：距离 / 宽高按文档单位 px 显示输入，与历史版本一致；
+ *  pt（PPT 口径）：距离 / 宽高按厘米显示输入（画布 72dpi，1 单位 = 1 磅 = 2.54/72 cm，与 PPT 面板一致） */
+export type PptLengthUnit = 'px' | 'pt';

@@ -106,7 +106,8 @@ import {
   resolveTextMarks,
 } from '@tthappy/ppt-core';
 import type { PptBizVariableNode, PptDocumentModel, PptElementModel, PptInsertItemId, PptMediaElement, PptSlideTypeOption, PptTextMarkId } from '@tthappy/ppt-core';
-import { BIZ_VARIABLES_KEY, DEFAULT_FONT_FAMILY_KEY, INSERT_ITEMS_KEY, MEDIA_OPTIONS_KEY, SLIDE_TYPES_KEY, TEXT_MARKS_KEY } from '../emitter';
+import { BIZ_VARIABLES_KEY, DEFAULT_FONT_FAMILY_KEY, INSERT_ITEMS_KEY, LENGTH_UNIT_KEY, MEDIA_OPTIONS_KEY, SLIDE_TYPES_KEY, TEXT_MARKS_KEY } from '../emitter';
+import type { PptLengthUnit } from '../emitter';
 import { useSlides } from '../useSlides';
 import { useCanvasScale } from '../useCanvasScale';
 import type { MenuItem } from '../contextMenu';
@@ -142,6 +143,10 @@ export default defineComponent({
      *  渲染与工具栏回显兜底；传 CSS 字体族（建议取 FONT_FAMILIES 预置 value，如宋体
      *  'SimSun, serif'，下拉可正常回显），未配置时继承页面字体（CSS inherit） */
     defaultFontFamily: { type: String, default: undefined },
+    /** 长度单位模式（编辑器级配置，业务提供，不进文档数据）：缺省 'px'——距离 / 宽高按文档单位
+     *  显示输入（与历史版本一致，字号恒为磅数字）；'pt' 为 PPT 口径——距离 / 宽高按厘米显示输入
+     *  （画布 72dpi，1 单位 = 1 磅 = 2.54/72 cm，与 PPT 面板厘米读数一致） */
+    lengthUnit: { type: String, default: undefined },
     /** 图片上传钩子（编辑器级配置，不进文档数据）：背景图库上传时把 File 换成业务上传接口
      *  返回的外链 URL；不传则回退 base64 dataURL（仅适合本地演示，保存体积大） */
     uploadImage: { type: Function as unknown as PropType<(file: File) => Promise<string>>, default: undefined },
@@ -221,6 +226,16 @@ export default defineComponent({
       },
     );
     provide(DEFAULT_FONT_FAMILY_KEY, defaultFontFamily);
+
+    // 长度单位模式下发：ref 持有并随 props 变化同步（同缺省字体族，字符串可作响应式根值）
+    const lengthUnit = ref<PptLengthUnit>(props.lengthUnit === 'pt' ? 'pt' : 'px');
+    watch(
+      () => props.lengthUnit,
+      (val) => {
+        lengthUnit.value = val === 'pt' ? 'pt' : 'px';
+      },
+    );
+    provide(LENGTH_UNIT_KEY, lengthUnit);
 
     const initialDoc = props.document as PptDocumentModel | undefined;
     // 缺省页面类型随 slideTypes 配置下发（default 项优先，否则第一项）

@@ -25,8 +25,8 @@ export const DEFAULT_TEXT_COLOR = '#303133';
 /** 行距缺省倍数（缺省继承设计下的渲染兜底值） */
 export const DEFAULT_LINE_HEIGHT = 1.4;
 
-/** 字号与行距候选项 */
-export const FONT_SIZES: number[] = [12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 48, 60, 72];
+/** 字号候选（磅，与 PPT / WPS 字号下拉预设一致，上限 96；列表外字号可直接输入） */
+export const FONT_SIZES: number[] = [8, 9, 10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 44, 48, 54, 60, 66, 72, 80, 88, 96];
 export const LINE_HEIGHTS: number[] = [1, 1.15, 1.2, 1.4, 1.5, 1.75, 2, 2.5, 3];
 
 export const ALIGN_OPTIONS: { label: string; value: PptTextAlign }[] = [
