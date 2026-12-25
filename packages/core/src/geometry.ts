@@ -23,8 +23,8 @@ export interface AlignLineView {
 
 export type AlignLineSet = { h: AlignLine[]; v: AlignLine[] };
 
-/** 缩放最小尺寸钳制 */
-export const MIN_SIZE = 20;
+/** 缩放最小尺寸钳制（对齐 PowerPoint，允许细窄元素） */
+export const MIN_SIZE = 1;
 /** 吸附判定阈值（文档单位） */
 export const SORPTION_RANGE = 5;
 /** 拖拽误操作判定阈值（屏幕像素）：首帧位移小于该值视为点击而非拖动 */
