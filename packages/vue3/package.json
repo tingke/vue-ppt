@@ -35,7 +35,7 @@
     "vue-tsc": "^2.0.29"
   },
   "dependencies": {
-    "@tthappy/ppt-core": "workspace:*",
+    "@tthappy/ppt-core": "workspace:^",
     "vuedraggable": "^4.1.0"
   }
 }

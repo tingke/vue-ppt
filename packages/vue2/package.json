@@ -42,7 +42,7 @@
     "vue": "2.7.16"
   },
   "dependencies": {
-    "@tthappy/ppt-core": "workspace:*",
+    "@tthappy/ppt-core": "workspace:^",
     "vuedraggable": "2.24.3"
   }
 }
